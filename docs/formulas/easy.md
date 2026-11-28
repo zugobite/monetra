@@ -194,9 +194,11 @@ This document contains all **easy-level** financial formulas that can be impleme
 
 #### 16. Currency Conversion with Fees
 
-- **Formula**: `Amount Received = Amount × Rate × (1 - Fee)`
+- **Formula**: `Amount Received = Amount × Quoted Rate × (1 - Fee Percent)`
+- **Spread**: half-spread on the mid rate. Sell: `Quoted = Mid - Spread / 2`. Buy: `Quoted = Mid + Spread / 2`.
+- **Flat fee**: source currency is deducted before conversion; target currency is deducted after.
 - **Use**: Real-world currency exchange
-- **Implementation**: Chain multiplication
+- **Implementation**: `convertWithFees`
 
 ### Financial Ratios
 
@@ -408,11 +410,11 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 
 #### 12. Currency Conversion with Fees
 
-- **Formula**: `Amount Received = Amount × Rate × (1 - Fee)`
-- **With Spread**: `Effective Rate = Mid Rate - Spread`
+- **Formula**: `Amount Received = Amount × Quoted Rate × (1 - Fee Percent)`
+- **With Spread**: half-spread on the mid rate. Sell: `Quoted = Mid - Spread / 2`. Buy: `Quoted = Mid + Spread / 2`.
+- **Flat fee**: source currency before conversion; target currency after conversion and after the percentage fee.
 - **Use Cases**: Remittance calculations, travel money, FX cost analysis
-- **Complexity**: Very Low
-- **Estimated Time**: 1 hour
+- **Implementation**: `convertWithFees`
 
 ---
 
