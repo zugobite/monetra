@@ -17,6 +17,7 @@ Monetra provides financial calculation functions for compound interest, loan amo
   - [loan()](#loan)
 - [Investment Analysis](#investment)
   - [roi()](#roi)
+  - [holdingPeriodReturn()](#holdingperiodreturn)
   - [currentYield()](#currentyield)
   - [npv()](#npv)
   - [irr()](#irr)
@@ -1035,6 +1036,63 @@ const final = money("1150.00", "USD");
 
 const result = roi(initial, final);
 console.log(`ROI: ${(result * 100).toFixed(2)}%`); // "ROI: 15.00%"
+```
+
+### holdingPeriodReturn() {#holdingperiodreturn}
+
+Calculates the holding period return (HPR), the total return on an investment over the time it was held. The result includes price change and income such as dividends or interest.
+
+**This return is not annualized.** `0.12` means 12% over the whole holding period, whether that period was a month or several years. It is not a yearly rate.
+
+**Formula:** $HPR = \frac{Ending\ Value - Beginning\ Value + Income}{Beginning\ Value}$
+
+```typescript
+interface HoldingPeriodOptions {
+  beginningValue: Money;
+  endingValue: Money;
+  income?: Money; // Dividends, interest, etc. Defaults to 0.
+}
+
+function holdingPeriodReturn(options: HoldingPeriodOptions): number;
+```
+
+**Parameters:**
+
+- `beginningValue` - Value of the position when it was acquired. Must be positive.
+- `endingValue` - Value of the position at the end of the holding period.
+- `income` - Cash income received while the position was held. Defaults to zero in the same currency as `beginningValue`.
+
+All `Money` inputs must use the same currency.
+
+**Returns:** Holding period return as a decimal (e.g., 0.12 for a 12% total return). Not an annualized rate.
+
+**Throws:**
+
+- `CurrencyMismatchError` if the inputs do not share a currency
+- `InvalidArgumentError` if `beginningValue` is zero or negative
+
+**Examples:**
+
+```typescript
+import { money, holdingPeriodReturn } from "monetra";
+
+// Bought at $1,000, sold at $1,100, and received $20 of dividends.
+// (1100 - 1000 + 20) / 1000 = 0.12
+const hpr = holdingPeriodReturn({
+  beginningValue: money("1000.00", "USD"),
+  endingValue: money("1100.00", "USD"),
+  income: money("20.00", "USD"),
+});
+console.log(`Holding period return: ${(hpr * 100).toFixed(2)}%`);
+// "Holding period return: 12.00%"
+// 12% for the period held, not an annual rate.
+
+// A price decline is a negative return.
+const loss = holdingPeriodReturn({
+  beginningValue: money("1000.00", "USD"),
+  endingValue: money("800.00", "USD"),
+});
+console.log(loss); // -0.2
 ```
 
 ### currentYield() {#currentyield}

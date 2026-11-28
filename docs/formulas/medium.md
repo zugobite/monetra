@@ -98,6 +98,7 @@ This document contains **medium-level** financial formulas that require more sop
 - **Formula**: `Annualized Return = (1 + HPR)^(1/years) - 1`
 - **Complexity**: Fractional exponents for time normalization
 - **Use**: Standardize returns across different time periods
+- **Note**: `holdingPeriodReturn()` already returns the unannualized holding period return. This formula would convert that decimal into a yearly rate.
 
 ### Loan Calculations
 
