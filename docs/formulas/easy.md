@@ -78,7 +78,7 @@ This document contains all **easy-level** financial formulas that can be impleme
 - **Use**: Bond income analysis
 - **Implementation**: Division of Money objects
 
-#### 13. Holding Period Return (HPR)
+#### 11. Holding Period Return (HPR)
 
 - **Function**: `holdingPeriodReturn({ beginningValue, endingValue, income? })`
 - **Formula**: `HPR = (Ending Value - Beginning Value + Income) / Beginning Value`
@@ -86,9 +86,16 @@ This document contains all **easy-level** financial formulas that can be impleme
 - **Result**: Decimal (0.12 for 12%). **Not annualized.** The figure is the return for the holding period itself, not a yearly rate.
 - **Implementation**: Single calculation on same-currency `Money` inputs; income defaults to zero
 
+#### 12. Expected Return
+
+- **Functions**: `expectedReturn(scenarios)`, `validateScenarios(scenarios)`
+- **Formula**: `E(R) = Σ (Pᵢ × Rᵢ)`
+- **Use**: Probability-weighted average of scenario returns, including losses
+- **Implementation**: Weighted sum after checking each probability is in [0, 1] and the probabilities sum to 1
+
 ### Financial Ratios
 
-#### 11. Leverage Ratios
+#### 13. Leverage Ratios
 
 - **Functions**: `debtToEquity()`, `debtToAssets()`, `interestCoverage()`, `equityMultiplier()`, `leverageRatios()`
 - **Formulas**:
@@ -101,7 +108,7 @@ This document contains all **easy-level** financial formulas that can be impleme
 
 ### Asset Management
 
-#### 12. Straight-Line Depreciation
+#### 14. Straight-Line Depreciation
 
 - **Function**: `straightLineDepreciation(options)`
 - **Formula**: `Annual Depreciation = (Cost - Salvage Value) / Useful Life`
@@ -137,14 +144,6 @@ This document contains all **easy-level** financial formulas that can be impleme
 - **Formula**: `Current Yield = Annual Coupon / Current Price`
 - **Use**: Quick income measure
 - **Implementation**: Simple division
-
-### Risk Analysis
-
-#### 14. Expected Return
-
-- **Formula**: `E(R) = Σ [Probability × Return]`
-- **Use**: Weighted average of possible returns
-- **Implementation**: Loop with multiply and sum
 
 ### Foreign Exchange
 
@@ -324,26 +323,9 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 
 ---
 
-### Risk & Portfolio Analysis
-
-#### 9. Expected Return
-
-- **Formula**: `E(R) = Σ [Probability × Return]`
-- **Example**:
-  ```
-  60% chance of 10% return
-  40% chance of -5% return
-  E(R) = 0.6 × 0.10 + 0.4 × (-0.05) = 4%
-  ```
-- **Use Cases**: Investment decision making, scenario analysis
-- **Complexity**: Low
-- **Estimated Time**: 2 hours
-
----
-
 ### Derivatives & Options
 
-#### 10. Option Payoffs
+#### 9. Option Payoffs
 
 - **Call Payoff**: `max(S - K, 0)`
 - **Put Payoff**: `max(K - S, 0)`
@@ -359,7 +341,7 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 
 ### Depreciation & Tax
 
-#### 11. Straight-Line Depreciation
+#### 10. Straight-Line Depreciation
 
 - **Formula**: `Annual Depreciation = (Cost - Salvage Value) / Useful Life`
 - **Book Value**: `Book Value = Cost - (Depreciation × Years)`
@@ -372,7 +354,7 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 
 ### Foreign Exchange & Currency
 
-#### 12. Cross Rate
+#### 11. Cross Rate
 
 - **Formula**: `EUR/GBP = (EUR/USD) / (GBP/USD)`
 - **General**: `A/C = (A/B) × (B/C)` or `A/C = (A/B) / (C/B)`
@@ -380,7 +362,7 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 - **Complexity**: Very Low
 - **Estimated Time**: 1 hour
 
-#### 13. Currency Conversion with Fees
+#### 12. Currency Conversion with Fees
 
 - **Formula**: `Amount Received = Amount × Rate × (1 - Fee)`
 - **With Spread**: `Effective Rate = Mid Rate - Spread`
@@ -392,7 +374,7 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 
 ### Financial Ratios & Analysis
 
-#### 14. Profitability Ratios
+#### 13. Profitability Ratios
 
 - **Gross Margin**: `(Revenue - COGS) / Revenue × 100%`
 - **Operating Margin**: `Operating Income / Revenue × 100%`
@@ -403,7 +385,7 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 - **Complexity**: Low
 - **Estimated Time**: 2-3 hours (all ratios)
 
-#### 15. Liquidity Ratios
+#### 14. Liquidity Ratios
 
 - **Current Ratio**: `Current Assets / Current Liabilities`
 - **Quick Ratio**: `(Current Assets - Inventory) / Current Liabilities`
@@ -434,9 +416,8 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 9. Payback Period
 10. Remaining Balance
 11. Option Payoffs
-12. Expected Return
-13. Profitability Ratios
-14. Liquidity Ratios
+12. Profitability Ratios
+13. Liquidity Ratios
 
 ---
 
