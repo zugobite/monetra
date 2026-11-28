@@ -17,6 +17,7 @@ Monetra provides financial calculation functions for compound interest, loan amo
 - [Loan Calculations](#loans)
   - [pmt()](#pmt)
   - [loan()](#loan)
+  - [remainingBalance()](#remainingbalance)
 - [Investment Analysis](#investment)
   - [roi()](#roi)
   - [holdingPeriodReturn()](#holdingperiodreturn)
@@ -850,6 +851,72 @@ const totalInterest = computed(() =>
     </table>
   </div>
 </template>
+```
+
+</details>
+
+---
+
+### remainingBalance() {#remainingbalance}
+
+Remaining principal after a given number of payments on a fully amortizing loan.
+
+The textbook formula is the unrounded outstanding balance:
+
+$$\text{Balance} = P \times \frac{(1 + r)^n - (1 + r)^p}{(1 + r)^n - 1}$$
+
+When the periodic rate is zero this reduces to $P \times (n - p) / n$.
+
+`loan()` does not use that formula. It rounds the level payment to the currency's minor units, rounds interest on the running balance each period (`HALF_EVEN` by default), and adjusts the final payment so the balance is exactly zero. Those steps diverge from the closed form, so `remainingBalance()` walks the same amortization and returns the balance `loan()` publishes at that period.
+
+Two cases where the rounded closed form and the schedule disagree:
+
+- Zero interest, $100.01 over 2 payments. Half of $100.01 rounds to $50.00, but the schedule balance after the first payment is $50.01. The leftover cent stays on the principal until the last payment.
+- $10,000 at 5% for 12 months. After the first payment the closed form rounds to $9,185.59 and the schedule balance is $9,185.60.
+
+`paymentsMade: 0` returns the original principal. The final payment returns zero.
+
+```typescript
+function remainingBalance(options: {
+  principal: Money;
+  annualRate: number; // e.g., 0.05 for 5%
+  totalPeriods: number; // Total number of payments
+  paymentsMade: number; // Payments already made
+  periodsPerYear?: number; // Default: 12 (monthly)
+  rounding?: RoundingMode; // Default: HALF_EVEN, same as loan()
+}): Money;
+```
+
+**Returns:** Remaining principal as `Money`
+
+**Throws:** `InvalidArgumentError` if `totalPeriods` is not a positive integer, `paymentsMade` is not an integer from 0 through `totalPeriods`, `periodsPerYear` is not positive, or `annualRate` is not finite.
+
+**Examples:**
+
+<details open>
+<summary><strong>TypeScript</strong></summary>
+
+```typescript
+import { money, loan, remainingBalance } from "monetra";
+
+const principal = money("10000.00", "USD");
+
+// Payoff quote after the first monthly payment
+const balance = remainingBalance({
+  principal,
+  annualRate: 0.05,
+  totalPeriods: 12,
+  paymentsMade: 1,
+});
+console.log(balance.format()); // "$9,185.60"
+
+// Same figure as the amortization schedule
+const schedule = loan({
+  principal,
+  annualRate: 0.05,
+  periods: 12,
+});
+console.log(schedule[0].balance.format()); // "$9,185.60"
 ```
 
 </details>
