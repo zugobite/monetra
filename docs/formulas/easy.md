@@ -97,6 +97,13 @@ This document contains all **easy-level** financial formulas that can be impleme
 
 #### 13. Leverage Ratios
 
+#### 11. Payback Period
+
+- **Functions**: `paybackPeriod(initialInvestment, annualCashFlow)`, `paybackPeriodUneven(initialInvestment, cashFlows)`
+- **Formula**: Uniform: `Initial Investment / Periodic Cash Flow`. Uneven: whole periods until the cumulative cash flow recovers the investment, plus `unrecovered / recovery-period cash flow`.
+- **Use**: How long it takes to recover an investment. Ignores cash flows after payback and the time value of money. Use `npv()` when discounting matters.
+- **Implementation**: Division for uniform flows. Cumulative sum with fractional interpolation for uneven flows. Throws if the investment is never recovered.
+
 - **Functions**: `debtToEquity()`, `debtToAssets()`, `interestCoverage()`, `equityMultiplier()`, `leverageRatios()`
 - **Formulas**:
   - D/E: `Total Debt / Total Equity`
@@ -140,6 +147,12 @@ This document contains all **easy-level** financial formulas that can be impleme
 - **Formula**: Time until `Σ CFt = Initial Investment`
 - **Use**: How long to recover investment (ignores time value)
 - **Implementation**: Cumulative sum until threshold reached
+
+#### 9. Holding Period Return (HPR)
+
+- **Formula**: `HPR = (Ending Value - Beginning Value + Income) / Beginning Value`
+- **Use**: Total return over holding period
+- **Implementation**: Single calculation
 
 ### Loan Calculations
 
@@ -269,16 +282,6 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 ---
 
 ### Investment Analysis
-
-#### 2. Payback Period
-
-- **Formula**: Time until `Σ CFt = Initial Investment`
-- **Simple Version**: `Payback = Initial Investment / Annual Cash Flow`
-- **With Uneven CFs**: Cumulative sum until break-even
-- **Use Cases**: Quick project screening, risk assessment
-- **Limitations**: Ignores time value of money
-- **Complexity**: Low
-- **Estimated Time**: 2-3 hours
 
 #### 3. Return on Investment (ROI)
 

@@ -32,6 +32,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`optionProfit(type, spotPrice, strikePrice, premium)`** - Payoff minus the premium paid. Profit can be negative, and the loss on a long option is limited to the premium.
 - **`optionBreakeven(type, strikePrice, premium)`** - Expiration break-even spot: strike plus premium for calls, strike minus premium for puts.
 
+#### Investment Analysis
+
+- **`paybackPeriod(initialInvestment, annualCashFlow)`** - Payback period for a uniform cash flow
+  - Formula: `Initial Investment / Periodic Cash Flow`
+  - Returns the number of periods (may be fractional)
+  - Requires matching currencies and a positive investment
+  - Throws if the periodic cash flow never recovers the investment
+- **`paybackPeriodUneven(initialInvestment, cashFlows)`** - Payback period for uneven cash flows
+  - Interpolates inside the period where the investment is recovered
+  - Ignores cash flows after payback and the time value of money
+  - Throws if the cumulative cash flows never recover the investment
+
 ## [2.3.0] - 2026-02-06
 
 ### Added
