@@ -26,6 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`validateScenarios()`** - Checks that each probability is between 0 and 1 and that probabilities sum to 1
 - **`Scenario`** - A scenario with a probability and a decimal return, including negative returns
 
+#### Option Payoff and Profit
+
+- **`optionPayoff(type, spotPrice, strikePrice)`** - Intrinsic value of a long call or put at expiration: `max(S - K, 0)` or `max(K - S, 0)`. The payoff is never negative.
+- **`optionProfit(type, spotPrice, strikePrice, premium)`** - Payoff minus the premium paid. Profit can be negative, and the loss on a long option is limited to the premium.
+- **`optionBreakeven(type, strikePrice, premium)`** - Expiration break-even spot: strike plus premium for calls, strike minus premium for puts.
+
 ## [2.3.0] - 2026-02-06
 
 ### Added

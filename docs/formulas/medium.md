@@ -277,10 +277,14 @@ This document contains **medium-level** financial formulas that require more sop
 
 #### 40. Option Payoffs
 
+- **Functions**: `optionPayoff`, `optionProfit`, `optionBreakeven`
 - **Call Payoff**: `max(S - K, 0)`
 - **Put Payoff**: `max(K - S, 0)`
+- **Profit**: `Payoff - Premium`
+- **Break-even**: `K + Premium` for calls, `K - Premium` for puts
 - **Complexity**: Conditional logic, max functions
 - **Use**: Options valuation foundations
+- **Status**: Implemented
 
 #### 41. Put-Call Parity
 

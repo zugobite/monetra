@@ -1,6 +1,6 @@
 # Financial API Reference
 
-Monetra provides financial calculation functions for compound interest, loan amortization, and investment analysis using integer-based arithmetic.
+Monetra provides financial calculation functions for compound interest, loan amortization, investment analysis, and option payoff using integer-based arithmetic.
 
 ---
 
@@ -25,6 +25,10 @@ Monetra provides financial calculation functions for compound interest, loan amo
   - [validateScenarios()](#validatescenarios)
 - [Asset Management](#asset-management)
   - [straightLineDepreciation()](#straightlinedepreciation)
+- [Options](#options)
+  - [optionPayoff()](#optionpayoff)
+  - [optionProfit()](#optionprofit)
+  - [optionBreakeven()](#optionbreakeven)
 - [Financial Ratios](#ratios)
   - [debtToEquity()](#debttoequity)
   - [debtToAssets()](#debttoassets)
@@ -1515,6 +1519,96 @@ const schedule = result.schedule();
 //   ...
 //   { year: 5, depreciation: "$1,800.00", bookValue: "$1,000.00" }
 // ]
+```
+
+## Options {#options}
+
+Long call and put values at expiration. Every `Money` argument must use the same currency. Payoff is floored at zero. Profit subtracts the premium paid, so it can be negative. The loss on a long option is limited to that premium.
+
+```typescript
+type OptionType = "call" | "put";
+
+function optionPayoff(
+  type: OptionType,
+  spotPrice: Money,
+  strikePrice: Money,
+): Money;
+
+function optionProfit(
+  type: OptionType,
+  spotPrice: Money,
+  strikePrice: Money,
+  premium: Money,
+): Money;
+
+function optionBreakeven(
+  type: OptionType,
+  strikePrice: Money,
+  premium: Money,
+): Money;
+```
+
+### optionPayoff() {#optionpayoff}
+
+Intrinsic value at expiration.
+
+**Formulas:**
+
+- Call: $\max(S - K, 0)$
+- Put: $\max(K - S, 0)$
+
+**Returns:** Payoff as `Money`. Never negative. Out-of-the-money and at-the-money options return zero.
+
+**Throws:**
+
+- `CurrencyMismatchError` if spot and strike currencies differ
+- `InvalidArgumentError` if `type` is not `call` or `put`
+
+### optionProfit() {#optionprofit}
+
+Payoff after the premium paid.
+
+**Formula:** $\text{Profit} = \text{Payoff} - \text{Premium}$
+
+**Returns:** Profit as `Money`. Negative when the payoff does not cover the premium, down to the premium paid.
+
+**Throws:**
+
+- `CurrencyMismatchError` if any Money inputs use different currencies
+- `InvalidArgumentError` if `type` is not `call` or `put`
+
+### optionBreakeven() {#optionbreakeven}
+
+Spot price at which expiration profit is zero.
+
+**Formulas:**
+
+- Call: $K + \text{Premium}$
+- Put: $K - \text{Premium}$
+
+A long put whose premium is greater than the strike has no non-negative break-even price. The result is still strike minus premium, and it is negative.
+
+**Throws:**
+
+- `CurrencyMismatchError` if strike and premium currencies differ
+- `InvalidArgumentError` if `type` is not `call` or `put`
+
+**Examples:**
+
+```typescript
+import { money, optionBreakeven, optionPayoff, optionProfit } from "monetra";
+
+const strike = money("100.00", "USD");
+const premium = money("5.00", "USD");
+const spot = money("110.00", "USD");
+
+optionPayoff("call", spot, strike); // $10.00
+optionProfit("call", spot, strike, premium); // $5.00
+optionBreakeven("call", strike, premium); // $105.00
+
+optionPayoff("put", spot, strike); // $0.00
+optionProfit("put", spot, strike, premium); // -$5.00
+optionBreakeven("put", strike, premium); // $95.00
 ```
 
 ## Financial Ratios {#ratios}
