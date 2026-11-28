@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Supports negative returns (losses)
   - Example: `holdingPeriodReturn({ beginningValue: money("1000", "USD"), endingValue: money("1100", "USD"), income: money("20", "USD") })` returns `0.12`
 
+#### Expected Return
+
+- **`expectedReturn()`** - Probability-weighted expected return, `E(R) = Σ (Pᵢ × Rᵢ)`
+- **`validateScenarios()`** - Checks that each probability is between 0 and 1 and that probabilities sum to 1
+- **`Scenario`** - A scenario with a probability and a decimal return, including negative returns
+
 ## [2.3.0] - 2026-02-06
 
 ### Added

@@ -21,6 +21,8 @@ Monetra provides financial calculation functions for compound interest, loan amo
   - [currentYield()](#currentyield)
   - [npv()](#npv)
   - [irr()](#irr)
+  - [expectedReturn()](#expectedreturn)
+  - [validateScenarios()](#validatescenarios)
 - [Asset Management](#asset-management)
   - [straightLineDepreciation()](#straightlinedepreciation)
 - [Financial Ratios](#ratios)
@@ -1372,6 +1374,78 @@ function IRRCalculator() {
 ```
 
 </details>
+
+---
+
+### expectedReturn() {#expectedreturn}
+
+Calculates the expected return of a set of scenarios.
+
+**Formula:** $E(R) = \sum_{i} (P_i \times R_i)$
+
+```typescript
+interface Scenario {
+  probability: number; // 0 to 1
+  return: number; // Decimal return, negative for a loss
+}
+
+function expectedReturn(scenarios: Scenario[]): number;
+```
+
+**Parameters:**
+
+- `scenarios` - Possible outcomes. Each probability is between 0 and 1, and the probabilities sum to 1.
+
+**Returns:** Expected return as a decimal (e.g., 0.04 for 4%)
+
+**Throws:**
+
+- `InvalidArgumentError` if a probability is less than 0 or greater than 1
+- `InvalidArgumentError` if the probabilities do not sum to 1
+- `InvalidArgumentError` if a return is not a finite number
+
+**Examples:**
+
+```typescript
+import { expectedReturn } from "monetra";
+
+// 60% chance of +10%, 40% chance of -5%
+const result = expectedReturn([
+  { probability: 0.6, return: 0.1 },
+  { probability: 0.4, return: -0.05 },
+]);
+
+console.log(`E(R): ${(result * 100).toFixed(2)}%`); // "E(R): 4.00%"
+```
+
+### validateScenarios() {#validatescenarios}
+
+Checks that scenario probabilities form a valid distribution.
+
+```typescript
+function validateScenarios(scenarios: Scenario[]): boolean;
+```
+
+**Parameters:**
+
+- `scenarios` - Possible outcomes to check
+
+**Returns:** `true` when every probability is between 0 and 1 inclusive and the probabilities sum to 1 within a small tolerance. Returns `false` otherwise. Does not throw.
+
+**Examples:**
+
+```typescript
+import { validateScenarios, expectedReturn } from "monetra";
+
+const scenarios = [
+  { probability: 0.6, return: 0.1 },
+  { probability: 0.4, return: -0.05 },
+];
+
+if (validateScenarios(scenarios)) {
+  console.log(expectedReturn(scenarios)); // 0.04
+}
+```
 
 ---
 
