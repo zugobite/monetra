@@ -2,6 +2,8 @@
 
 Monetra provides financial calculation functions for compound interest, loan amortization, investment analysis, and option payoff using integer-based arithmetic.
 
+Monetra provides financial calculation functions for compound interest, loan amortization, investment analysis, and financial ratios using integer-based arithmetic.
+
 ---
 
 ## Table of Contents
@@ -37,6 +39,13 @@ Monetra provides financial calculation functions for compound interest, loan amo
   - [interestCoverage()](#interestcoverage)
   - [equityMultiplier()](#equitymultiplier)
   - [leverageRatios()](#leverageratios)
+  - [grossMargin()](#grossmargin)
+  - [operatingMargin()](#operatingmargin)
+  - [netMargin()](#netmargin)
+  - [returnOnEquity()](#returnonequity)
+  - [returnOnAssets()](#returnonassets)
+  - [profitabilityRatios()](#profitabilityratios)
+  - [Interpreting profitability ratios](#interpreting-profitability)
 - [Rate Utilities](#rates)
 
 ---
@@ -1787,6 +1796,156 @@ interface LeverageResult {
   equityMultiplier: number;
 }
 ```
+
+### grossMargin() {#grossmargin}
+
+Share of revenue left after cost of goods sold.
+
+**Formula:** $\text{Gross Margin} = \frac{\text{Revenue} - \text{COGS}}{\text{Revenue}}$
+
+```typescript
+function grossMargin(revenue: Money, cogs: Money): number;
+```
+
+**Returns:** Decimal (`0.38` for 38%). COGS is a positive cost. A negative result means goods were sold below cost.
+
+**Throws:** `CurrencyMismatchError` when the currencies differ. `InvalidArgumentError` when revenue is zero.
+
+### operatingMargin() {#operatingmargin}
+
+Profit from core operations, before interest and tax, per dollar of revenue.
+
+**Formula:** $\text{Operating Margin} = \frac{\text{Operating Income}}{\text{Revenue}}$
+
+```typescript
+function operatingMargin(revenue: Money, operatingIncome: Money): number;
+```
+
+**Returns:** Decimal. Negative operating income produces a negative margin.
+
+**Throws:** `CurrencyMismatchError` when the currencies differ. `InvalidArgumentError` when revenue is zero.
+
+### netMargin() {#netmargin}
+
+Bottom-line profit after interest and tax, per dollar of revenue.
+
+**Formula:** $\text{Net Margin} = \frac{\text{Net Income}}{\text{Revenue}}$
+
+```typescript
+function netMargin(revenue: Money, netIncome: Money): number;
+```
+
+**Returns:** Decimal. A net loss produces a negative margin.
+
+**Throws:** `CurrencyMismatchError` when the currencies differ. `InvalidArgumentError` when revenue is zero.
+
+### returnOnEquity() {#returnonequity}
+
+Profit per dollar of shareholders' equity (ROE).
+
+**Formula:** $\text{ROE} = \frac{\text{Net Income}}{\text{Shareholders' Equity}}$
+
+```typescript
+function returnOnEquity(netIncome: Money, equity: Money): number;
+```
+
+**Returns:** Decimal. Negative equity is accepted and inverts the sign.
+
+**Throws:** `CurrencyMismatchError` when the currencies differ. `InvalidArgumentError` when equity is zero.
+
+### returnOnAssets() {#returnonassets}
+
+Profit per dollar of assets (ROA), independent of financing.
+
+**Formula:** $\text{ROA} = \frac{\text{Net Income}}{\text{Total Assets}}$
+
+```typescript
+function returnOnAssets(netIncome: Money, totalAssets: Money): number;
+```
+
+**Returns:** Decimal. A net loss produces a negative ROA.
+
+**Throws:** `CurrencyMismatchError` when the currencies differ. `InvalidArgumentError` when total assets are zero.
+
+### profitabilityRatios() {#profitabilityratios}
+
+Calculates all five profitability ratios from the amounts they need.
+
+```typescript
+function profitabilityRatios(
+  income: IncomeStatement,
+  balance: BalanceSheet,
+): ProfitabilityResult;
+
+interface IncomeStatement {
+  revenue: Money;
+  cogs: Money;
+  operatingIncome: Money;
+  netIncome: Money;
+}
+
+interface BalanceSheet {
+  totalAssets: Money;
+  shareholdersEquity: Money;
+}
+
+interface ProfitabilityResult {
+  grossMargin: number;
+  operatingMargin: number;
+  netMargin: number;
+  roe: number;
+  roa: number;
+}
+```
+
+```typescript
+import { money, profitabilityRatios } from "monetra";
+
+const ratios = profitabilityRatios(
+  {
+    revenue: money("12500000.00", "USD"),
+    cogs: money("7750000.00", "USD"),
+    operatingIncome: money("1875000.00", "USD"),
+    netIncome: money("1000000.00", "USD"),
+  },
+  {
+    totalAssets: money("8000000.00", "USD"),
+    shareholdersEquity: money("4000000.00", "USD"),
+  },
+);
+
+ratios.grossMargin; // 0.38
+ratios.operatingMargin; // 0.15
+ratios.netMargin; // 0.08
+ratios.roe; // 0.25
+ratios.roa; // 0.125
+```
+
+Every amount must use the same currency. The function does not convert.
+
+### Interpreting profitability ratios {#interpreting-profitability}
+
+All five functions return **decimals, not percentages**. `0.15` is 15%. Multiply by 100 only when presenting a figure. A ratio of `1` is 100% (for example, gross margin when COGS is zero). A ratio above `1` means the numerator exceeded the denominator.
+
+Compare peers that share an industry, a reporting period, and accounting policies. A grocery gross margin near `0.25` and a software gross margin near `0.80` are both ordinary. They are not evidence that one firm is better run.
+
+| Ratio | What a higher value usually means | What a negative value means |
+| ----- | --------------------------------- | --------------------------- |
+| Gross margin | More of each sales dollar survives the direct cost of goods | Goods were sold for less than their direct cost |
+| Operating margin | Core operations keep more of each sales dollar after operating expenses, and before interest and tax | Operating expenses exceeded gross profit |
+| Net margin | More of each sales dollar remains after interest, tax, and other non-operating items | The period was a net loss. A healthy gross margin can still end here when overhead, interest, or tax absorbs it |
+| ROE | More profit per dollar of book equity. Strength can come from margins, from asset turnover, or from leverage | A net loss, **or** positive profit divided by negative equity |
+| ROA | More profit per dollar of assets, whatever the mix of debt and equity | A net loss relative to the asset base |
+
+**ROE and leverage.** ROE rises when the firm finances assets with debt instead of equity (see [equityMultiplier()](#equitymultiplier)). Read ROE next to leverage, not on its own. ROA is the fairer comparison when capital structures differ. Asset-heavy businesses (utilities, banks, manufacturers) normally post lower ROAs than asset-light ones.
+
+**Sign convention.** Revenue and income are positive when the firm earned them and negative for a loss. COGS is a positive cost. Passing COGS already signed as a negative expense double-counts the subtraction and overstates gross margin.
+
+**Negative equity.** Accumulated losses can drive shareholders' equity below zero. The ratio is still calculated. Profit divided by negative equity is a negative ROE even though the period itself made money. Say that explicitly when you report it. Zero equity and zero assets are undefined and throw `InvalidArgumentError`.
+
+**Point in time vs. average.** Equity and assets are the balances you pass. Period-end balances are what the formulas use. If you want the common refinement of average equity or average assets, average the opening and closing balances yourself and pass that figure.
+
+**Currency and period.** Mixed currencies throw `CurrencyMismatchError`. Ratios are not meaningful across a revenue figure in one currency and an equity figure in another, and this module does not convert. Use amounts from the same reporting period.
 
 ## Rate Utilities {#rates}
 
