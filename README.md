@@ -141,6 +141,7 @@ Monetra is more than a money library - it's a complete financial framework desig
 
 - Multi-currency support with type-safe operations
 - Currency conversion with rate management
+- Cross rates from quotes against a common currency, including inverted pairs
 - Historical exchange rate lookups
 - MoneyBag for aggregating different currencies
 - Mix-currency operation protection

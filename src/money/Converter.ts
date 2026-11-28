@@ -5,6 +5,10 @@ import { RoundingMode } from "../rounding";
 
 /**
  * Handles currency conversion using exchange rates.
+ *
+ * Rates on this converter are all quoted against its base currency.
+ * To derive an A/C quote from two pair rates, including inverted pairs,
+ * use `crossRate`.
  */
 export class Converter {
   private rates: Record<string, number>;

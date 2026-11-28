@@ -15,6 +15,7 @@ Monetra provides comprehensive support for ISO 4217 currencies, cryptocurrencies
   - [Built-in Tokens](#builtin-tokens)
 - [Currency Conversion](#conversion)
   - [Converter](#converter)
+  - [Cross rates](#cross-rate)
 - [Multi-Currency Portfolios](#portfolio)
   - [MoneyBag](#moneybag)
 
@@ -615,6 +616,46 @@ app.get("/api/convert", async (req, res) => {
 ```
 
 </details>
+
+### Cross rates {#cross-rate}
+
+`crossRate` derives a pair that is not quoted directly. Both legs are rates against one common currency, and either leg may be inverted (`USD/EUR` instead of `EUR/USD`).
+
+`A/C = (A/B) / (C/B)`, which is the same as `A/C = (A/B) × (B/C)` when the second leg is quoted the other way.
+
+```typescript
+import { crossRate, arbitrageWarning, EUR, GBP, USD } from "monetra";
+
+// EUR/USD = 1.0852, GBP/USD = 1.2714 → EUR/GBP ≈ 0.8535
+const eurGbp = crossRate(
+  EUR,
+  GBP,
+  { base: EUR, quote: USD, rate: 1.0852 },
+  { base: GBP, quote: USD, rate: 1.2714 },
+);
+
+// Same result when both quotes are held as dollars per unit (Converter orientation)
+const fromInverted = crossRate(
+  EUR,
+  GBP,
+  { base: USD, quote: EUR, rate: 1 / 1.0852 },
+  { base: USD, quote: GBP, rate: 1 / 1.2714 },
+);
+
+// When both legs already use the same orientation, the two rates are enough:
+crossRate(1.0852, 1.2714); // EUR/GBP from EUR/USD and GBP/USD
+
+// Optional: warn when a direct EUR/GBP quote disagrees with the cross
+const warning = arbitrageWarning(
+  EUR,
+  GBP,
+  { base: EUR, quote: USD, rate: 1.0852 },
+  { base: GBP, quote: USD, rate: 1.2714 },
+  { base: EUR, quote: GBP, rate: 0.86 },
+);
+```
+
+`arbitrageWarning` returns `{ implied, direct, deviation }` when the relative gap exceeds the tolerance (default `0.0001`, one basis point of the direct quote). It returns `undefined` when the quotes agree. The direct quote may be inverted.
 
 ---
 
