@@ -115,6 +115,20 @@ This document contains all **easy-level** financial formulas that can be impleme
 - **Use**: Accounting, tax calculations
 - **Implementation**: Division with rounding and schedule generation
 
+### Derivatives & Options
+
+#### 13. Option Payoffs
+
+- **Functions**: `optionPayoff(type, spotPrice, strikePrice)`, `optionProfit(type, spotPrice, strikePrice, premium)`, `optionBreakeven(type, strikePrice, premium)`
+- **Call Payoff**: `max(S - K, 0)`
+- **Put Payoff**: `max(K - S, 0)`
+  - S = Stock price at expiration
+  - K = Strike price
+- **Profit**: `Payoff - Premium` (negative when the premium is not recovered; loss limited to the premium paid)
+- **Break-even**: `K + Premium` for calls, `K - Premium` for puts
+- **Use Cases**: Options education, payoff diagrams, break-even analysis
+- **Implementation**: Money subtraction floored at zero with `Money.max`
+
 ---
 
 ## 🔮 To Implement
@@ -337,6 +351,21 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 - **Complexity**: Very Low
 - **Estimated Time**: 1-2 hours
 
+### Risk & Portfolio Analysis
+
+#### 9. Expected Return
+
+- **Formula**: `E(R) = Σ [Probability × Return]`
+- **Example**:
+  ```
+  60% chance of 10% return
+  40% chance of -5% return
+  E(R) = 0.6 × 0.10 + 0.4 × (-0.05) = 4%
+  ```
+- **Use Cases**: Investment decision making, scenario analysis
+- **Complexity**: Low
+- **Estimated Time**: 2 hours
+
 ---
 
 ### Depreciation & Tax
@@ -418,6 +447,13 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 11. Option Payoffs
 12. Profitability Ratios
 13. Liquidity Ratios
+
+9. Holding Period Return
+10. Payback Period
+11. Remaining Balance
+12. Expected Return
+13. Profitability Ratios
+14. Liquidity Ratios
 
 ---
 

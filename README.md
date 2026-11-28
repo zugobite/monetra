@@ -84,6 +84,7 @@ Monetra is architected in three distinct layers to ensure separation of concerns
 - **`Financial`**: Standardized implementation of TVM (Time Value of Money) formulas like `PMT`, `NPV`, `IRR`, and `Loan Amortization`.
 - **`Interest`**: Exact calculation of Compound vs. Simple interest with day-count conventions.
 - **`Depreciation`**: Asset lifecycle management (Straight-line, Declining balance).
+- **`Options`**: Long call and put payoff, profit, and break-even at expiration.
 
 #### Layer 3: The Audit (Compliance & Verification)
 
