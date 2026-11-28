@@ -68,6 +68,9 @@ Negative income yields a negative ratio. Zero revenue, equity, or total assets t
 
 - **`remainingBalance()`** - Remaining principal after a given number of payments. Matches the `loan()` schedule balance, including per-period rounding, rather than the unrounded closed form.
 
+- **`crossRate`** - Derive an A/C exchange rate from two rates against a common currency. Each leg may be quoted in either direction (EUR/USD or USD/EUR).
+- **`arbitrageWarning`** - Report when a direct quote disagrees with that cross by more than a relative tolerance (default 1 basis point).
+
 ## [2.3.0] - 2026-02-06
 
 ### Added

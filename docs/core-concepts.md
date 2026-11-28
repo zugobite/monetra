@@ -43,7 +43,7 @@ Locale-aware formatting and parsing with customizable templates.
 ### Converter Module
 Multi-currency operations with exchange rate management.
 
-**Key exports:** `Converter`, `MoneyBag`
+**Key exports:** `Converter`, `crossRate`, `MoneyBag`
 
 Each module can be imported from the main package or via subpath exports for optimal tree-shaking:
 

@@ -190,7 +190,7 @@ This document contains all **easy-level** financial formulas that can be impleme
 
 - **Formula**: `EUR/GBP = (EUR/USD) / (GBP/USD)`
 - **Use**: Derive exchange rate between two currencies
-- **Implementation**: Simple division
+- **Implementation**: `crossRate` (either leg may be an inverted pair)
 
 #### 16. Currency Conversion with Fees
 
