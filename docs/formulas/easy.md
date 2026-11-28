@@ -113,6 +113,18 @@ This document contains all **easy-level** financial formulas that can be impleme
 - **Use**: Risk assessment, capital structure analysis
 - **Implementation**: Division operations with currency checks
 
+#### 12. Profitability Ratios
+
+- **Functions**: `grossMargin()`, `operatingMargin()`, `netMargin()`, `returnOnEquity()`, `returnOnAssets()`, `profitabilityRatios()`
+- **Formulas** (decimal ratios, so `0.15` is 15%):
+  - Gross margin: `(Revenue - COGS) / Revenue`
+  - Operating margin: `Operating Income / Revenue`
+  - Net margin: `Net Income / Revenue`
+  - ROE: `Net Income / Shareholders' Equity`
+  - ROA: `Net Income / Total Assets`
+- **Use**: Company analysis and peer comparison. See [Interpreting profitability ratios](../logic/financial.md#interpreting-profitability)
+- **Implementation**: Division of same-currency `Money` amounts. Negative income returns a negative ratio. Zero revenue, equity, or total assets throws
+
 ### Asset Management
 
 #### 14. Straight-Line Depreciation
@@ -418,6 +430,8 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 - **Estimated Time**: 2-3 hours (all ratios)
 
 #### 14. Liquidity Ratios
+
+#### 15. Liquidity Ratios
 
 - **Current Ratio**: `Current Assets / Current Liabilities`
 - **Quick Ratio**: `(Current Assets - Inventory) / Current Liabilities`

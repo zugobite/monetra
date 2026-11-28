@@ -44,6 +44,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Ignores cash flows after payback and the time value of money
   - Throws if the cumulative cash flows never recover the investment
 
+#### Profitability Ratios
+
+- **`grossMargin(revenue, cogs)`** - Gross margin
+  - Formula: `(Revenue - COGS) / Revenue`
+  - Returns a decimal (`0.15` for 15%)
+  - Share of revenue left after the direct cost of goods sold
+- **`operatingMargin(revenue, operatingIncome)`** - Operating margin
+  - Formula: `Operating Income / Revenue`
+  - Profit from core operations, before interest and tax, per dollar of revenue
+- **`netMargin(revenue, netIncome)`** - Net margin
+  - Formula: `Net Income / Revenue`
+  - Bottom-line profit per dollar of revenue after interest and tax
+- **`returnOnEquity(netIncome, equity)`** - Return on equity (ROE)
+  - Formula: `Net Income / Shareholders' Equity`
+  - Profit generated for each dollar of book equity
+- **`returnOnAssets(netIncome, totalAssets)`** - Return on assets (ROA)
+  - Formula: `Net Income / Total Assets`
+  - Profit generated for each dollar of assets
+- **`profitabilityRatios(income, balance)`** - All five ratios from the income-statement and balance-sheet amounts those ratios need
+
+Negative income yields a negative ratio. Zero revenue, equity, or total assets throws `InvalidArgumentError`. Mixed currencies throw `CurrencyMismatchError`.
+
 ## [2.3.0] - 2026-02-06
 
 ### Added
