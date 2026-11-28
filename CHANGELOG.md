@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+#### Liquidity Ratios
+
+- **`currentRatio(currentAssets, currentLiabilities)`** - Current assets / current liabilities
+- **`quickRatio(currentAssets, inventory, currentLiabilities)`** - (Current assets - inventory) / current liabilities
+- **`cashRatio(cash, currentLiabilities)`** - Cash and cash equivalents / current liabilities
+- **`liquidityRatios(inputs)`** - Calculates all three ratios at once
+- Results are dimensionless numbers, not percentages (`2` means 2:1, not 200%)
+- Zero current liabilities returns `Infinity` (no short-term obligations to cover), including when the numerator is also zero. Currency is validated first
+- Typical healthy ranges, which vary by industry: current > 1.5, quick > 1.0, cash > 0.2 (`HEALTHY_LIQUIDITY_RANGES`)
+
 ## [2.3.0] - 2026-02-06
 
 ### Added

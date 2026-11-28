@@ -91,9 +91,20 @@ This document contains all **easy-level** financial formulas that can be impleme
 - **Use**: Risk assessment, capital structure analysis
 - **Implementation**: Division operations with currency checks
 
+#### 12. Liquidity Ratios
+
+- **Functions**: `currentRatio()`, `quickRatio()`, `cashRatio()`, `liquidityRatios()`
+- **Formulas**:
+  - Current: `Current Assets / Current Liabilities`
+  - Quick: `(Current Assets - Inventory) / Current Liabilities`
+  - Cash: `Cash & Cash Equivalents / Current Liabilities`
+- **Use**: Credit analysis and short-term financial health
+- **Returns**: Dimensionless numbers, not percentages. Zero current liabilities returns `Infinity`
+- **Healthy ranges** (rules of thumb; they vary by industry): current > 1.5, quick > 1.0, cash > 0.2
+
 ### Asset Management
 
-#### 12. Straight-Line Depreciation
+#### 13. Straight-Line Depreciation
 
 - **Function**: `straightLineDepreciation(options)`
 - **Formula**: `Annual Depreciation = (Cost - Salvage Value) / Useful Life`
@@ -168,15 +179,6 @@ This document contains all **easy-level** financial formulas that can be impleme
 - **ROE**: `Net Income / Equity`
 - **ROA**: `Net Income / Assets`
 - **Implementation**: Basic division operations
-
-#### 18. Liquidity Ratios
-
-- **Current Ratio**: `Current Assets / Current Liabilities`
-- **Quick Ratio**: `(Current Assets - Inventory) / Current Liabilities`
-- **Cash Ratio**: `Cash / Current Liabilities`
-- **Implementation**: Arithmetic operations
-
-
 
 ### Depreciation
 
@@ -412,17 +414,6 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 - **Complexity**: Low
 - **Estimated Time**: 2-3 hours (all ratios)
 
-#### 15. Liquidity Ratios
-
-- **Current Ratio**: `Current Assets / Current Liabilities`
-- **Quick Ratio**: `(Current Assets - Inventory) / Current Liabilities`
-- **Cash Ratio**: `Cash & Equivalents / Current Liabilities`
-- **Use Cases**: Credit analysis, financial health assessment
-- **Complexity**: Low
-- **Estimated Time**: 2 hours (all ratios)
-
-
-
 ---
 
 ## 📋 Implementation Priority
@@ -446,7 +437,6 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 12. Option Payoffs
 13. Expected Return
 14. Profitability Ratios
-15. Liquidity Ratios
 
 ---
 

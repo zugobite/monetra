@@ -126,7 +126,7 @@ Monetra is more than a money library - it's a complete financial framework desig
 - Present/future value computations
 - Net Present Value (NPV) and Internal Rate of Return (IRR)
 - Depreciation methods (straight-line, declining balance)
-- Bond yield calculations and leverage metrics
+- Bond yield calculations, leverage metrics, and liquidity ratios
 
 **Transaction Ledger System**
 
