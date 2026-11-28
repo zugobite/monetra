@@ -452,6 +452,11 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 10. Payback Period
 11. Remaining Balance
 12. Expected Return
+
+9. Holding Period Return
+10. Payback Period
+11. Remaining Balance
+12. Option Payoffs
 13. Profitability Ratios
 14. Liquidity Ratios
 
