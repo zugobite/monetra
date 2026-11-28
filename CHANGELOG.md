@@ -75,6 +75,16 @@ Negative income yields a negative ratio. Zero revenue, equity, or total assets t
   - A flat fee in the **source** currency is deducted before conversion. A flat fee in the **target** currency is deducted after conversion and after the percentage fee.
   - `spread` is the full bid-ask width and is applied as a **half-spread** on the mid rate (`sell`: mid - spread/2, `buy`: mid + spread/2).
 
+#### Liquidity Ratios
+
+- **`currentRatio(currentAssets, currentLiabilities)`** - Current assets / current liabilities
+- **`quickRatio(currentAssets, inventory, currentLiabilities)`** - (Current assets - inventory) / current liabilities
+- **`cashRatio(cash, currentLiabilities)`** - Cash and cash equivalents / current liabilities
+- **`liquidityRatios(inputs)`** - Calculates all three ratios at once
+- Results are dimensionless numbers, not percentages (`2` means 2:1, not 200%)
+- Zero current liabilities returns `Infinity` (no short-term obligations to cover), including when the numerator is also zero. Currency is validated first
+- Typical healthy ranges, which vary by industry: current > 1.5, quick > 1.0, cash > 0.2 (`HEALTHY_LIQUIDITY_RANGES`)
+
 ## [2.3.0] - 2026-02-06
 
 ### Added
