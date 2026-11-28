@@ -66,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Negative income yields a negative ratio. Zero revenue, equity, or total assets throws `InvalidArgumentError`. Mixed currencies throw `CurrencyMismatchError`.
 
+- **`remainingBalance()`** - Remaining principal after a given number of payments. Matches the `loan()` schedule balance, including per-period rounding, rather than the unrounded closed form.
+
 ## [2.3.0] - 2026-02-06
 
 ### Added

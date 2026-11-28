@@ -42,6 +42,13 @@ This document contains **medium-level** financial formulas that require more sop
 - **Function**: `loan(options)` → Returns schedule array
 - **Complexity**: Iterative calculations with changing balances
 
+#### Remaining Loan Balance
+
+- **Function**: `remainingBalance(options)`
+- **Formula**: Unrounded balance is `P × [(1 + r)^n - (1 + r)^p] / [(1 + r)^n - 1]`. The implementation follows `loan()` instead, because that schedule rounds the level payment and each period's interest.
+- **Use**: Payoff quotes and refinance analysis without treating the closed form as the booked balance
+- **Implementation**: Same per-period rounding as `loan()`, returned after `paymentsMade` payments
+
 ---
 
 ## 🔮 To Implement
