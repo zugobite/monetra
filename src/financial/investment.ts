@@ -110,3 +110,71 @@ export function currentYield(annualCoupon: Money, currentPrice: Money): number {
 
   return Number(annualCoupon.minor) / Number(currentPrice.minor);
 }
+
+/**
+ * Inputs for a holding period return.
+ *
+ * Every `Money` value must use the same currency.
+ */
+export interface HoldingPeriodOptions {
+  /** Value of the position at the start of the holding period. Must be positive. */
+  beginningValue: Money;
+  /** Value of the position at the end of the holding period. */
+  endingValue: Money;
+  /**
+   * Income received while the position was held (dividends, interest, distributions).
+   * Defaults to zero in the same currency as `beginningValue`.
+   */
+  income?: Money;
+}
+
+/**
+ * Calculates the holding period return (HPR).
+ *
+ * HPR = (Ending Value - Beginning Value + Income) / Beginning Value
+ *
+ * The result is the total return over the time the investment was held.
+ * It is not annualized. A 12% holding period return earned over two years
+ * is still `0.12`; converting that figure to a yearly rate requires a
+ * separate annualization step.
+ *
+ * @param options - Beginning value, ending value, and optional income.
+ * @returns The holding period return as a decimal (e.g., 0.12 for 12%).
+ * @throws {CurrencyMismatchError} If the Money inputs do not share a currency.
+ * @throws {InvalidArgumentError} If the beginning value is zero or negative.
+ *
+ * @example
+ * ```typescript
+ * const hpr = holdingPeriodReturn({
+ *   beginningValue: Money.fromMajor("1000.00", USD),
+ *   endingValue: Money.fromMajor("1100.00", USD),
+ *   income: Money.fromMajor("20.00", USD),
+ * });
+ * // 0.12 (12% over the holding period, not an annual rate)
+ * ```
+ */
+export function holdingPeriodReturn(options: HoldingPeriodOptions): number {
+  const { beginningValue, endingValue } = options;
+  const income = options.income ?? Money.zero(beginningValue.currency);
+
+  if (beginningValue.currency.code !== endingValue.currency.code) {
+    throw new CurrencyMismatchError(
+      beginningValue.currency.code,
+      endingValue.currency.code,
+    );
+  }
+
+  if (income.currency.code !== beginningValue.currency.code) {
+    throw new CurrencyMismatchError(
+      beginningValue.currency.code,
+      income.currency.code,
+    );
+  }
+
+  if (beginningValue.minor <= 0n) {
+    throw new InvalidArgumentError("Beginning value must be positive");
+  }
+
+  const gain = endingValue.subtract(beginningValue).add(income);
+  return Number(gain.minor) / Number(beginningValue.minor);
+}

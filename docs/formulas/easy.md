@@ -78,6 +78,14 @@ This document contains all **easy-level** financial formulas that can be impleme
 - **Use**: Bond income analysis
 - **Implementation**: Division of Money objects
 
+#### 13. Holding Period Return (HPR)
+
+- **Function**: `holdingPeriodReturn({ beginningValue, endingValue, income? })`
+- **Formula**: `HPR = (Ending Value - Beginning Value + Income) / Beginning Value`
+- **Use**: Total return over the time a position was held, including dividends or interest
+- **Result**: Decimal (0.12 for 12%). **Not annualized.** The figure is the return for the holding period itself, not a yearly rate.
+- **Implementation**: Single calculation on same-currency `Money` inputs; income defaults to zero
+
 ### Financial Ratios
 
 #### 11. Leverage Ratios
@@ -111,12 +119,6 @@ This document contains all **easy-level** financial formulas that can be impleme
 - **Formula**: Time until `Σ CFt = Initial Investment`
 - **Use**: How long to recover investment (ignores time value)
 - **Implementation**: Cumulative sum until threshold reached
-
-#### 9. Holding Period Return (HPR)
-
-- **Formula**: `HPR = (Ending Value - Beginning Value + Income) / Beginning Value`
-- **Use**: Total return over holding period
-- **Implementation**: Single calculation
 
 ### Loan Calculations
 
@@ -272,17 +274,6 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 - **Use Cases**: Investment comparison, marketing campaign effectiveness
 - **Complexity**: Very Low
 - **Estimated Time**: 1 hour
-
-#### 4. Holding Period Return (HPR)
-
-- **Formula**: `HPR = (Ending Value - Beginning Value + Income) / Beginning Value`
-- **With dividends**: `HPR = (P₁ - P₀ + D) / P₀`
-  - P₁ = Ending price
-  - P₀ = Beginning price
-  - D = Dividends received
-- **Use Cases**: Stock performance, total return measurement
-- **Complexity**: Low
-- **Estimated Time**: 1-2 hours
 
 ---
 
@@ -440,13 +431,12 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 
 ### Tier 2: Low Complexity (2-3 hours each)
 
-9. Holding Period Return
-10. Payback Period
-11. Remaining Balance
-12. Option Payoffs
-13. Expected Return
-14. Profitability Ratios
-15. Liquidity Ratios
+9. Payback Period
+10. Remaining Balance
+11. Option Payoffs
+12. Expected Return
+13. Profitability Ratios
+14. Liquidity Ratios
 
 ---
 

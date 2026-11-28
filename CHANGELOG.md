@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+#### Holding Period Return
+
+- **`holdingPeriodReturn({ beginningValue, endingValue, income })`** - Total return over the time a position was held
+  - Formula: `HPR = (Ending Value - Beginning Value + Income) / Beginning Value`
+  - Income (dividends, interest) defaults to zero
+  - Returns a decimal (e.g., `0.12` for 12%)
+  - The result is the return for the holding period and is **not annualized**
+  - All `Money` inputs must share a currency
+  - Supports negative returns (losses)
+  - Example: `holdingPeriodReturn({ beginningValue: money("1000", "USD"), endingValue: money("1100", "USD"), income: money("20", "USD") })` returns `0.12`
+
 ## [2.3.0] - 2026-02-06
 
 ### Added
