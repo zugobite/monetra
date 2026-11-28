@@ -86,6 +86,7 @@ This document contains **medium-level** financial formulas that require more sop
 - **Formula**: Time until `Σ [CFt / (1 + r)^t] = Initial Investment`
 - **Complexity**: Iterative discounting until threshold
 - **Use**: Payback period considering time value of money
+- **Note**: Undiscounted payback is `paybackPeriod` / `paybackPeriodUneven`. Those functions ignore cash flows after recovery and do not discount.
 
 #### 12. Profitability Index (PI)
 

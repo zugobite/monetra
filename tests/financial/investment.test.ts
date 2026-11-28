@@ -5,6 +5,8 @@ import {
   roi,
   currentYield,
   holdingPeriodReturn,
+  paybackPeriod,
+  paybackPeriodUneven,
 } from "../../src/financial/investment";
 import { Money } from "../../src/money/Money";
 import { USD, EUR } from "../../src/currency/iso4217";
@@ -233,6 +235,216 @@ describe("Financial - Investment", () => {
           endingValue: Money.fromMajor("100.00", USD),
         }),
       ).toThrow(/Beginning value must be positive/);
+    });
+  });
+
+  describe("paybackPeriod", () => {
+    it("should recover a uniform investment in a whole number of periods", () => {
+      // $100,000 / $25,000 per year = 4 years
+      const investment = Money.fromMajor("100000.00", USD);
+      const annual = Money.fromMajor("25000.00", USD);
+      expect(paybackPeriod(investment, annual)).toBe(4);
+    });
+
+    it("should return a fractional period for uniform cash flows", () => {
+      // $42,000 / $12,000 = 3.5 years
+      const investment = Money.fromMajor("42000.00", USD);
+      const annual = Money.fromMajor("12000.00", USD);
+      expect(paybackPeriod(investment, annual)).toBe(3.5);
+    });
+
+    it("should divide minor units so cents stay in the ratio", () => {
+      // 10000 cents / 3333 cents
+      const investment = Money.fromMajor("100.00", USD);
+      const annual = Money.fromMajor("33.33", USD);
+      expect(paybackPeriod(investment, annual)).toBeCloseTo(10000 / 3333, 10);
+    });
+
+    it("should accept matching non-USD currencies", () => {
+      const investment = Money.fromMajor("1000.00", EUR);
+      const annual = Money.fromMajor("250.00", EUR);
+      expect(paybackPeriod(investment, annual)).toBe(4);
+    });
+
+    it("should throw when currencies differ", () => {
+      const investment = Money.fromMajor("1000.00", USD);
+      const annual = Money.fromMajor("250.00", EUR);
+
+      try {
+        paybackPeriod(investment, annual);
+        expect.unreachable();
+      } catch (error) {
+        expect(error).toBeInstanceOf(CurrencyMismatchError);
+        const err = error as CurrencyMismatchError;
+        expect(err.expected).toBe("USD");
+        expect(err.received).toBe("EUR");
+      }
+    });
+
+    it("should throw when the periodic cash flow never recovers the investment", () => {
+      const investment = Money.fromMajor("1000.00", USD);
+      const zero = Money.fromMajor("0.00", USD);
+      const outflow = Money.fromMajor("-100.00", USD);
+
+      expect(() => paybackPeriod(investment, zero)).toThrow(
+        InvalidArgumentError,
+      );
+      expect(() => paybackPeriod(investment, zero)).toThrow(
+        /Investment is never recovered/,
+      );
+      expect(() => paybackPeriod(investment, outflow)).toThrow(
+        /Investment is never recovered/,
+      );
+    });
+
+    it("should throw when the initial investment is not positive", () => {
+      const annual = Money.fromMajor("250.00", USD);
+      const zero = Money.fromMajor("0.00", USD);
+      const negative = Money.fromMajor("-1000.00", USD);
+
+      expect(() => paybackPeriod(zero, annual)).toThrow(
+        /Initial investment must be positive/,
+      );
+      expect(() => paybackPeriod(negative, annual)).toThrow(
+        /Initial investment must be positive/,
+      );
+    });
+  });
+
+  describe("paybackPeriodUneven", () => {
+    it("should interpolate a fractional period for uneven cash flows", () => {
+      // Cumulative: 2,000 + 3,000 + 4,000 = 9,000; 1,000 / 5,000 = 0.2 → 3.2
+      const investment = Money.fromMajor("10000.00", USD);
+      const cashFlows = [
+        Money.fromMajor("2000.00", USD),
+        Money.fromMajor("3000.00", USD),
+        Money.fromMajor("4000.00", USD),
+        Money.fromMajor("5000.00", USD),
+      ];
+      expect(paybackPeriodUneven(investment, cashFlows)).toBeCloseTo(3.2, 10);
+    });
+
+    it("should match the standard 2.6-year project example", () => {
+      // Cumulative after year 2 is 35,000; 15,000 / 25,000 = 0.6 → 2.6
+      const investment = Money.fromMajor("50000.00", USD);
+      const cashFlows = [
+        Money.fromMajor("15000.00", USD),
+        Money.fromMajor("20000.00", USD),
+        Money.fromMajor("25000.00", USD),
+      ];
+      expect(paybackPeriodUneven(investment, cashFlows)).toBeCloseTo(2.6, 10);
+    });
+
+    it("should return a whole number when recovery lands on a period boundary", () => {
+      const investment = Money.fromMajor("8000.00", USD);
+      const cashFlows = [
+        Money.fromMajor("3000.00", USD),
+        Money.fromMajor("5000.00", USD),
+      ];
+      expect(paybackPeriodUneven(investment, cashFlows)).toBe(2);
+    });
+
+    it("should recover inside the first period", () => {
+      const investment = Money.fromMajor("1000.00", USD);
+      const cashFlows = [Money.fromMajor("4000.00", USD)];
+      expect(paybackPeriodUneven(investment, cashFlows)).toBe(0.25);
+    });
+
+    it("should ignore cash flows after the investment is recovered", () => {
+      const investment = Money.fromMajor("100.00", USD);
+      const recovered = [
+        Money.fromMajor("60.00", USD),
+        Money.fromMajor("40.00", USD),
+      ];
+      const withLaterInflow = [...recovered, Money.fromMajor("9999.00", USD)];
+
+      expect(paybackPeriodUneven(investment, recovered)).toBe(2);
+      expect(paybackPeriodUneven(investment, withLaterInflow)).toBe(2);
+    });
+
+    it("should carry a negative cash flow into the unrecovered balance", () => {
+      // Year 1 leaves 40 unrecovered; year 2's -20 raises that to 60;
+      // 60 / 80 = 0.75 → 2.75
+      const investment = Money.fromMajor("100.00", USD);
+      const cashFlows = [
+        Money.fromMajor("60.00", USD),
+        Money.fromMajor("-20.00", USD),
+        Money.fromMajor("80.00", USD),
+      ];
+      expect(paybackPeriodUneven(investment, cashFlows)).toBe(2.75);
+    });
+
+    it("should skip a zero cash flow without treating it as recovery", () => {
+      const investment = Money.fromMajor("100.00", USD);
+      const cashFlows = [
+        Money.fromMajor("0.00", USD),
+        Money.fromMajor("50.00", USD),
+        Money.fromMajor("50.00", USD),
+      ];
+      expect(paybackPeriodUneven(investment, cashFlows)).toBe(3);
+    });
+
+    it("should agree with the uniform formula when every cash flow is equal", () => {
+      const investment = Money.fromMajor("100.00", USD);
+      const annual = Money.fromMajor("40.00", USD);
+      const cashFlows = [annual, annual, annual];
+
+      expect(paybackPeriod(investment, annual)).toBe(2.5);
+      expect(paybackPeriodUneven(investment, cashFlows)).toBe(2.5);
+    });
+
+    it("should throw when cumulative cash flows never recover the investment", () => {
+      const investment = Money.fromMajor("10000.00", USD);
+      const cashFlows = [
+        Money.fromMajor("2000.00", USD),
+        Money.fromMajor("2000.00", USD),
+        Money.fromMajor("2000.00", USD),
+      ];
+
+      expect(() => paybackPeriodUneven(investment, cashFlows)).toThrow(
+        InvalidArgumentError,
+      );
+      expect(() => paybackPeriodUneven(investment, cashFlows)).toThrow(
+        /Investment is never recovered/,
+      );
+    });
+
+    it("should throw when there are no cash flows", () => {
+      const investment = Money.fromMajor("1000.00", USD);
+      expect(() => paybackPeriodUneven(investment, [])).toThrow(
+        /Investment is never recovered/,
+      );
+    });
+
+    it("should throw when a later cash flow uses a different currency", () => {
+      const investment = Money.fromMajor("1000.00", USD);
+      const cashFlows = [
+        Money.fromMajor("400.00", USD),
+        Money.fromMajor("700.00", EUR),
+      ];
+
+      try {
+        paybackPeriodUneven(investment, cashFlows);
+        expect.unreachable();
+      } catch (error) {
+        expect(error).toBeInstanceOf(CurrencyMismatchError);
+        const err = error as CurrencyMismatchError;
+        expect(err.expected).toBe("USD");
+        expect(err.received).toBe("EUR");
+      }
+    });
+
+    it("should throw when the initial investment is not positive", () => {
+      const cashFlows = [Money.fromMajor("100.00", USD)];
+      const zero = Money.fromMajor("0.00", USD);
+      const negative = Money.fromMajor("-500.00", USD);
+
+      expect(() => paybackPeriodUneven(zero, cashFlows)).toThrow(
+        /Initial investment must be positive/,
+      );
+      expect(() => paybackPeriodUneven(negative, cashFlows)).toThrow(
+        /Initial investment must be positive/,
+      );
     });
   });
 });

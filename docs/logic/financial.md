@@ -23,6 +23,8 @@ Monetra provides financial calculation functions for compound interest, loan amo
   - [irr()](#irr)
   - [expectedReturn()](#expectedreturn)
   - [validateScenarios()](#validatescenarios)
+  - [paybackPeriod()](#paybackperiod)
+  - [paybackPeriodUneven()](#paybackperioduneven)
 - [Asset Management](#asset-management)
   - [straightLineDepreciation()](#straightlinedepreciation)
 - [Options](#options)
@@ -1449,6 +1451,110 @@ const scenarios = [
 if (validateScenarios(scenarios)) {
   console.log(expectedReturn(scenarios)); // 0.04
 }
+```
+
+---
+
+### paybackPeriod() {#paybackperiod}
+
+Payback period for a uniform cash flow: how many periods it takes to recover an initial investment when every period pays the same amount.
+
+**Formula:** $\text{Payback Period} = \frac{\text{Initial Investment}}{\text{Periodic Cash Flow}}$
+
+```typescript
+function paybackPeriod(
+  initialInvestment: Money,
+  annualCashFlow: Money,
+): number;
+```
+
+**Parameters:**
+
+- `initialInvestment` - Positive amount to recover
+- `annualCashFlow` - Constant positive cash flow each period
+
+**Returns:** Periods required (typically years). May be fractional, for example `3.5`.
+
+**Throws:**
+
+- `CurrencyMismatchError` if the amounts use different currencies
+- `InvalidArgumentError` if the investment is not positive
+- `InvalidArgumentError` if the investment is never recovered (the periodic cash flow is zero or negative)
+
+**Limitations:**
+
+Payback period ignores the time value of money: a dollar received in a later period counts the same as a dollar received now. The uniform formula also has no project life, so it does not look at cash flows beyond the recovery point. For discounted analysis, use [`npv()`](#npv). Discounted payback period is not implemented.
+
+**Examples:**
+
+```typescript
+import { money, paybackPeriod } from "monetra";
+
+const investment = money("100000.00", "USD");
+const annual = money("25000.00", "USD");
+
+const years = paybackPeriod(investment, annual);
+console.log(years); // 4
+```
+
+### paybackPeriodUneven() {#paybackperioduneven}
+
+Payback period when cash flows differ by period. The function walks the series until the cumulative inflow recovers the investment, then interpolates inside the recovery period:
+
+$\text{Payback} = A + \frac{B}{C}$
+
+- $A$ — number of whole periods before the investment is recovered
+- $B$ — amount still unrecovered at the start of the recovery period
+- $C$ — cash flow during the recovery period
+
+```typescript
+function paybackPeriodUneven(
+  initialInvestment: Money,
+  cashFlows: Money[],
+): number;
+```
+
+**Parameters:**
+
+- `initialInvestment` - Positive amount to recover. Not included in `cashFlows`.
+- `cashFlows` - Cash flow of each successive period, period 1 first
+
+**Returns:** Periods required. `2.6` means the investment is recovered 0.6 of the way through the third period.
+
+**Throws:**
+
+- `CurrencyMismatchError` if any cash flow uses a different currency than the investment
+- `InvalidArgumentError` if the investment is not positive
+- `InvalidArgumentError` if the cumulative cash flows never recover the investment, including when `cashFlows` is empty
+
+Zero or negative cash flows increase the unrecovered balance (or leave it unchanged). They are not used as the interpolation period.
+
+**Limitations:**
+
+Cash flows after the recovery period do not change the result. The metric also ignores the time value of money. For discounted analysis, use [`npv()`](#npv). Discounted payback period is not implemented.
+
+**Examples:**
+
+```typescript
+import { money, paybackPeriodUneven } from "monetra";
+
+// Cumulative inflow is 9,000 after three years.
+// The remaining 1,000 is 0.2 of the fourth year's 5,000 → 3.2 years.
+const years = paybackPeriodUneven(money("10000.00", "USD"), [
+  money("2000.00", "USD"),
+  money("3000.00", "USD"),
+  money("4000.00", "USD"),
+  money("5000.00", "USD"),
+]);
+console.log(years); // 3.2
+
+// A later inflow is ignored once the investment has already been recovered.
+const screened = paybackPeriodUneven(money("100.00", "USD"), [
+  money("60.00", "USD"),
+  money("40.00", "USD"),
+  money("9999.00", "USD"),
+]);
+console.log(screened); // 2
 ```
 
 ---
