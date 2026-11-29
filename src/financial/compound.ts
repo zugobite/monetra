@@ -1,3 +1,4 @@
+import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 import { Money } from "../money/Money";
 import { RoundingMode } from "../rounding/strategies";
 
@@ -6,6 +7,14 @@ export interface CompoundOptions {
   years: number;
   compoundingPerYear?: number; // Default: 12 (monthly)
   rounding?: RoundingMode;
+}
+
+function assertCompoundingPerYear(compoundingPerYear: number): void {
+  if (!Number.isFinite(compoundingPerYear) || compoundingPerYear <= 0) {
+    throw new InvalidArgumentError(
+      "Compounding per year must be a positive number",
+    );
+  }
 }
 
 /**
@@ -25,6 +34,7 @@ export function futureValue(
 
   const n = compoundingPerYear;
   const t = years;
+  assertCompoundingPerYear(n);
   const multiplier = Math.pow(1 + rate / n, n * t);
 
   return presentValue.multiply(multiplier, { rounding });
@@ -47,6 +57,7 @@ export function presentValue(
 
   const n = compoundingPerYear;
   const t = years;
+  assertCompoundingPerYear(n);
   const divisor = Math.pow(1 + rate / n, n * t);
 
   return futureVal.divide(divisor, { rounding });

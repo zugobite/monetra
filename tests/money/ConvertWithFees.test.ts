@@ -380,6 +380,9 @@ describe("convertWithFees", () => {
       expect(() =>
         convertWithFees({ amount, to: "EUR", rate: Number.NaN }),
       ).toThrow(InvalidArgumentError);
+      expect(() =>
+        convertWithFees({ amount, to: "EUR", rate: Number.POSITIVE_INFINITY }),
+      ).toThrow(InvalidArgumentError);
     });
 
     it("rejects a fee percent outside 0 to 1", () => {

@@ -199,6 +199,17 @@ describe("crossRate", () => {
       expect(() =>
         crossRate(EUR, GBP, eurUsd, { base: GBP, quote: USD, rate: -2 }),
       ).toThrow(/Right rate must be a positive finite number/);
+      expect(() =>
+        crossRate(EUR, GBP, { base: EUR, quote: USD, rate: Number.NaN }, gbpUsd),
+      ).toThrow(InvalidArgumentError);
+      expect(() =>
+        crossRate(
+          EUR,
+          GBP,
+          { base: EUR, quote: USD, rate: Number.POSITIVE_INFINITY },
+          gbpUsd,
+        ),
+      ).toThrow(InvalidArgumentError);
     });
 
     it("rejects a quote of a currency against itself", () => {

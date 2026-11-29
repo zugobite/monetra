@@ -373,4 +373,17 @@ describe("Financial - Profitability Ratios", () => {
       ).toThrow(/Total assets cannot be zero/);
     });
   });
+
+  it("collapses minor units that differ only past 2^53 when the ratio uses Number(minor)", () => {
+    const one = Money.fromMinor(1n, USD);
+    const exact = Money.fromMinor(2n ** 53n, USD);
+    const neighbor = Money.fromMinor(2n ** 53n + 1n, USD);
+    expect(exact.minor).not.toBe(neighbor.minor);
+    expect(operatingMargin(one, exact)).toBe(operatingMargin(one, neighbor));
+    expect(netMargin(one, exact)).toBe(netMargin(one, neighbor));
+    expect(returnOnEquity(exact, one)).toBe(returnOnEquity(neighbor, one));
+    expect(returnOnAssets(exact, one)).toBe(returnOnAssets(neighbor, one));
+    // Subtraction happens in bigint before Number(), so a one-minor gap can survive.
+    expect(grossMargin(exact, one)).not.toBe(grossMargin(neighbor, one));
+  });
 });

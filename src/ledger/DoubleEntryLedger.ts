@@ -522,7 +522,8 @@ export class DoubleEntryLedger {
         createdAt: entry.createdAt,
         previousHash: entry.previousHash,
         isPosted: true, // Always true at creation time
-        isVoided: entry.voids ? true : false, // Reversing entries have voids set at creation
+        // Void flags are written after the hash. The hashed value is always false.
+        isVoided: false,
       };
 
       const calculatedHash = generateHashSync(content);
@@ -603,7 +604,57 @@ export class DoubleEntryLedger {
     ledger.journalEntries = [...snapshot.journalEntries];
     ledger.nextEntryNumber = snapshot.nextEntryNumber;
 
+    if (!ledger.verify() || !ledger.accountTotalsMatchJournal()) {
+      throw new Error("Ledger snapshot integrity check failed");
+    }
+
     return ledger;
+  }
+
+  /**
+   * Stored debit and credit totals must equal the journal lines.
+   * `verify()` covers the hash chain. It does not cover these totals.
+   */
+  private accountTotalsMatchJournal(): boolean {
+    const debitTotals = new Map<string, Money>();
+    const creditTotals = new Map<string, Money>();
+
+    for (const account of this.accounts.values()) {
+      debitTotals.set(account.id, Money.zero(account.currency));
+      creditTotals.set(account.id, Money.zero(account.currency));
+    }
+
+    for (const entry of this.journalEntries) {
+      for (const line of entry.lines) {
+        const debits = debitTotals.get(line.accountId);
+        const credits = creditTotals.get(line.accountId);
+        if (!debits || !credits) {
+          return false;
+        }
+        if (line.type === "debit") {
+          debitTotals.set(line.accountId, debits.add(line.amount));
+        } else if (line.type === "credit") {
+          creditTotals.set(line.accountId, credits.add(line.amount));
+        } else {
+          return false;
+        }
+      }
+    }
+
+    for (const account of this.accounts.values()) {
+      const debits = debitTotals.get(account.id);
+      const credits = creditTotals.get(account.id);
+      if (
+        !debits ||
+        !credits ||
+        !account.getTotalDebits().equals(debits) ||
+        !account.getTotalCredits().equals(credits)
+      ) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   /**

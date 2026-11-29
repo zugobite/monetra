@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { Money, RoundingMode, USD, ZAR } from "../../src";
+import { divide as divideMinor } from "../../src/money/arithmetic";
 
 describe("Money Utilities", () => {
   describe("divide", () => {
@@ -16,6 +17,21 @@ describe("Money Utilities", () => {
       // Check string input to kill mutants that might skip string verification
       expect(() => m.divide("0")).toThrow(/Division by zero/);
       expect(() => m.divide(0n as any)).toThrow(/Division by zero/);
+    });
+
+    it.each([
+      ["0", 0],
+      ["string 0", "0"],
+      ["0.0", "0.0"],
+      ["0.00", "0.00"],
+      ["00", "00"],
+      ["0.0 number", 0.0],
+      ["negative zero", -0],
+      ["empty string", ""],
+    ] as const)("does not return money for divisor %s", (_label, divisor) => {
+      const m = Money.fromMajor("10.00", USD);
+      expect(() => m.divide(divisor)).toThrow(/Division by zero/);
+      expect(() => divideMinor(m.minor, divisor)).toThrow(/Division by zero/);
     });
 
     it("should handle rounding", () => {
@@ -74,6 +90,21 @@ describe("Money Utilities", () => {
       Money.fromFloat(10.5, USD);
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("may lose precision"));
       warnSpy.mockRestore();
+    });
+
+    it("warns when NODE_ENV is not production", () => {
+      const previous = process.env.NODE_ENV;
+      process.env.NODE_ENV = "development";
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        Money.fromFloat(10.5, USD);
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining("may lose precision"),
+        );
+      } finally {
+        process.env.NODE_ENV = previous;
+        warnSpy.mockRestore();
+      }
     });
 
     it("should allow suppressing precision warning", () => {
