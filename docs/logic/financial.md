@@ -83,7 +83,7 @@ function futureValue(
 - `presentValue` - Initial investment amount
 - `options.rate` - Annual interest rate as decimal
 - `options.years` - Investment duration in years
-- `options.compoundingPerYear` - How often interest compounds (default: 12)
+- `options.compoundingPerYear` - How often interest compounds (default: 12). Must be a finite number greater than zero. Zero is rejected because `n = 0` would make the compound factor `1` and return the original amount.
 - `options.rounding` - Rounding mode for calculations
 
 **Returns:** Future value as `Money`

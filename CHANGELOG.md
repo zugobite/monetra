@@ -85,6 +85,12 @@ Negative income yields a negative ratio. Zero revenue, equity, or total assets t
 - Zero current liabilities returns `Infinity` (no short-term obligations to cover), including when the numerator is also zero. Currency is validated first
 - Typical healthy ranges, which vary by industry: current > 1.5, quick > 1.0, cash > 0.2 (`HEALTHY_LIQUIDITY_RANGES`)
 
+### Fixed
+
+- `futureValue` and `presentValue` reject a compounding frequency that is zero or not finite, instead of returning the original amount.
+- `DoubleEntryLedger.fromSnapshot` rejects a snapshot whose journal hash chain does not verify, or whose stored account totals do not match the journal lines.
+- `Converter.convert` rejects an exchange rate that is zero, negative, or not finite.
+
 ## [2.3.0] - 2026-02-06
 
 ### Added

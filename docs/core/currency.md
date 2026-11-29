@@ -437,7 +437,7 @@ class Converter {
 **Constructor Parameters:**
 
 - `base` - Base currency code (e.g., `"USD"`)
-- `rates` - Exchange rates relative to base (e.g., `{ "EUR": 0.85 }` means 1 USD = 0.85 EUR)
+- `rates` - Exchange rates relative to base (e.g., `{ "EUR": 0.85 }` means 1 USD = 0.85 EUR). Each rate used in a conversion must be a finite number greater than zero. `convert` rejects `0` and negative rates.
 
 **Examples:**
 

@@ -1,6 +1,7 @@
 import { Money } from "./Money";
 import { Currency } from "../currency/Currency";
 import { getCurrency } from "../currency/registry";
+import { InvalidArgumentError } from "../errors";
 import { RoundingMode } from "../rounding";
 
 /**
@@ -38,6 +39,7 @@ export class Converter {
    * @param toCurrency - The target currency (code or object).
    * @returns A new Money object in the target currency.
    * @throws {Error} If exchange rates are missing.
+   * @throws {InvalidArgumentError} If a rate used in the conversion is not a finite number greater than zero.
    */
   convert(money: Money, toCurrency: Currency | string): Money {
     const targetCurrency =
@@ -53,6 +55,17 @@ export class Converter {
     if (fromRate === undefined || toRate === undefined) {
       throw new Error(
         `Exchange rate missing for conversion from ${money.currency.code} to ${targetCurrency.code}`,
+      );
+    }
+
+    if (
+      !Number.isFinite(fromRate) ||
+      !Number.isFinite(toRate) ||
+      fromRate <= 0 ||
+      toRate <= 0
+    ) {
+      throw new InvalidArgumentError(
+        "Exchange rate must be a finite number greater than zero",
       );
     }
 
