@@ -290,4 +290,57 @@ describe("Ledger", () => {
       /Ledger snapshot integrity check failed/
     );
   });
+
+  it("fromSnapshot rejects an entry whose amount was changed", async () => {
+    const ledger = new Ledger(USD);
+    ledger.record(Money.fromMajor("10.00", USD), { type: "deposit" });
+    const snapshot = ledger.snapshot();
+    const tampered = {
+      ...snapshot,
+      entries: [
+        {
+          ...snapshot.entries[0],
+          money: Money.fromMajor("99.00", USD),
+        },
+      ],
+    };
+
+    expect(() => Ledger.fromSnapshot(tampered)).toThrow(
+      /Ledger snapshot integrity check failed/,
+    );
+    await expect(Ledger.fromSnapshotAsync(tampered)).rejects.toThrow(
+      /Ledger snapshot integrity check failed/,
+    );
+  });
+
+  it("restores when only the checksum changes and the entry chain is intact", () => {
+    const ledger = new Ledger(USD);
+    ledger.record(Money.fromMajor("10.00", USD), { type: "deposit" });
+    const snapshot = ledger.snapshot();
+    const restored = Ledger.fromSnapshot({
+      ...snapshot,
+      checksum: "not-the-checksum",
+    });
+
+    expect(restored.getBalance().equals(Money.fromMajor("10.00", USD))).toBe(true);
+    expect(restored.verify()).toBe(true);
+  });
+
+  it("verify follows setHashFunction only after that call", () => {
+    const ledger = new Ledger(USD);
+    ledger.record(Money.fromMajor("1.00", USD), { type: "deposit" });
+    expect(ledger.verify()).toBe(true);
+
+    const nodeCrypto = require("crypto");
+    try {
+      verification.setHashFunction(() => "replaced");
+      expect(ledger.verify()).toBe(false);
+    } finally {
+      verification.setHashFunction((data: string) =>
+        nodeCrypto.createHash("sha256").update(data).digest("hex"),
+      );
+    }
+
+    expect(ledger.verify()).toBe(true);
+  });
 });

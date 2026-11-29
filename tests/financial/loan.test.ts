@@ -624,4 +624,15 @@ describe("remainingBalance", () => {
       }),
     ).toThrow(/Periods per year must be a positive number/);
   });
+
+  it("does not return a schedule for a zero rate and a zero term", () => {
+    const principal = Money.fromMajor("1000.00", USD);
+    expect(() =>
+      loan({
+        principal,
+        annualRate: 0,
+        periods: 0,
+      }),
+    ).toThrow(/Division by zero/);
+  });
 });

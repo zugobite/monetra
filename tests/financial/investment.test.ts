@@ -447,4 +447,22 @@ describe("Financial - Investment", () => {
       );
     });
   });
+
+  it("does not turn a non-finite discount into money", () => {
+    const flows = [
+      Money.fromMajor("-100.00", USD),
+      Money.fromMajor("110.00", USD),
+    ];
+    expect(() => npv(Number.POSITIVE_INFINITY, flows)).toThrow();
+    expect(() => npv(Number.NaN, flows)).toThrow();
+  });
+
+  it("collapses minor units that differ only past 2^53 when the ratio uses Number(minor)", () => {
+    const price = Money.fromMinor(1n, USD);
+    const exact = Money.fromMinor(2n ** 53n, USD);
+    const neighbor = Money.fromMinor(2n ** 53n + 1n, USD);
+    expect(currentYield(exact, price)).toBe(currentYield(neighbor, price));
+    // ROI subtracts in bigint first, so this one-minor gap stays visible.
+    expect(roi(price, exact)).not.toBe(roi(price, neighbor));
+  });
 });

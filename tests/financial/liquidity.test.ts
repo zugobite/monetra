@@ -210,4 +210,16 @@ describe("Financial - Liquidity Ratios", () => {
     // -100 is not zero, so the ratio is defined: 200 / -100 = -2
     expect(currentRatio(assets, liabilities)).toBe(-2);
   });
+
+  it("collapses minor units that differ only past 2^53 into the same ratio", () => {
+    const one = Money.fromMinor(1n, USD);
+    const exact = Money.fromMinor(2n ** 53n, USD);
+    const neighbor = Money.fromMinor(2n ** 53n + 1n, USD);
+    expect(exact.minor).not.toBe(neighbor.minor);
+    expect(currentRatio(exact, one)).toBe(currentRatio(neighbor, one));
+    expect(quickRatio(exact, Money.zero(USD), one)).toBe(
+      quickRatio(neighbor, Money.zero(USD), one),
+    );
+    expect(cashRatio(exact, one)).toBe(cashRatio(neighbor, one));
+  });
 });
