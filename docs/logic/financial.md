@@ -47,6 +47,11 @@ Monetra provides financial calculation functions for compound interest, loan amo
   - [returnOnAssets()](#returnonassets)
   - [profitabilityRatios()](#profitabilityratios)
   - [Interpreting profitability ratios](#interpreting-profitability)
+
+  - [currentRatio()](#currentratio)
+  - [quickRatio()](#quickratio)
+  - [cashRatio()](#cashratio)
+  - [liquidityRatios()](#liquidityratios)
 - [Rate Utilities](#rates)
 
 ---
@@ -2014,6 +2019,97 @@ Compare peers that share an industry, a reporting period, and accounting policie
 
 **Currency and period.** Mixed currencies throw `CurrencyMismatchError`. Ratios are not meaningful across a revenue figure in one currency and an equity figure in another, and this module does not convert. Use amounts from the same reporting period.
 
+### currentRatio() {#currentratio}
+
+Calculates the current ratio.
+
+**Formula:** $\text{Current Ratio} = \frac{\text{Current Assets}}{\text{Current Liabilities}}$
+
+```typescript
+function currentRatio(currentAssets: Money, currentLiabilities: Money): number;
+```
+
+**Returns:** A dimensionless number, not a percentage. `2` means current assets cover current liabilities twice (2:1), not 200%.
+
+**Zero liabilities:** Returns `Infinity`. A balance sheet with no short-term obligations is not liquidity-constrained, so the ratio is unbounded rather than an error. This is the same choice `interestCoverage()` makes when interest expense is zero. `Infinity` is also returned when current assets are zero. Currency is checked first, so a mismatched currency still throws when liabilities are zero. Only an exact zero denominator uses this path; a negative liability amount is divided normally.
+
+### quickRatio() {#quickratio}
+
+Calculates the quick (acid-test) ratio. Inventory is excluded because it is usually the least liquid current asset.
+
+**Formula:** $\text{Quick Ratio} = \frac{\text{Current Assets} - \text{Inventory}}{\text{Current Liabilities}}$
+
+```typescript
+function quickRatio(
+  currentAssets: Money,
+  inventory: Money,
+  currentLiabilities: Money,
+): number;
+```
+
+**Returns:** A dimensionless number, not a percentage. The ratio is negative when inventory exceeds current assets.
+
+**Zero liabilities:** Returns `Infinity`, including when quick assets are also zero. All three amounts must share a currency.
+
+### cashRatio() {#cashratio}
+
+Calculates the cash ratio, the most conservative liquidity measure. Only cash and cash equivalents count as coverage.
+
+**Formula:** $\text{Cash Ratio} = \frac{\text{Cash and Cash Equivalents}}{\text{Current Liabilities}}$
+
+```typescript
+function cashRatio(cash: Money, currentLiabilities: Money): number;
+```
+
+**Returns:** A dimensionless number, not a percentage.
+
+**Zero liabilities:** Returns `Infinity`, including when cash is also zero.
+
+### liquidityRatios() {#liquidityratios}
+
+Calculates the current, quick, and cash ratios together. Every amount must share one currency.
+
+```typescript
+function liquidityRatios(inputs: {
+  currentAssets: Money;
+  currentLiabilities: Money;
+  inventory: Money;
+  cash: Money;
+}): LiquidityResult;
+
+interface LiquidityResult {
+  currentRatio: number;
+  quickRatio: number;
+  cashRatio: number;
+}
+```
+
+**Healthy ranges.** These are rules of thumb for general credit analysis. Acceptable levels vary by industry: retailers and grocers often operate with lower current ratios than software or services firms, and cash ratios depend on how quickly receivables convert. Compare a company with its own history and with peers before treating a miss as distress.
+
+| Ratio   | Healthy range |
+| ------- | ------------- |
+| Current | > 1.5         |
+| Quick   | > 1.0         |
+| Cash    | > 0.2         |
+
+`HEALTHY_LIQUIDITY_RANGES` exports those three minimums (`currentRatio: 1.5`, `quickRatio: 1.0`, `cashRatio: 0.2`).
+
+**Example:**
+
+```typescript
+import { money, liquidityRatios } from "monetra";
+
+const ratios = liquidityRatios({
+  currentAssets: money("450000.00", "USD"),
+  inventory: money("120000.00", "USD"),
+  cash: money("90000.00", "USD"),
+  currentLiabilities: money("200000.00", "USD"),
+});
+
+ratios.currentRatio; // 2.25
+ratios.quickRatio; // 1.65
+ratios.cashRatio; // 0.45
+```
 ## Rate Utilities {#rates}
 
 The `Rate` class provides type-safe handling of interest rates to avoid confusion between percentage (5%) and decimal (0.05) representations.

@@ -6,5 +6,6 @@ export * from "./rate";
 export * from "./simple";
 export * from "./leverage";
 export * from "./ratios";
+export * from "./liquidity";
 export * from "./depreciation";
 export * from "./options";

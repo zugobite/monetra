@@ -125,6 +125,17 @@ This document contains all **easy-level** financial formulas that can be impleme
 - **Use**: Company analysis and peer comparison. See [Interpreting profitability ratios](../logic/financial.md#interpreting-profitability)
 - **Implementation**: Division of same-currency `Money` amounts. Negative income returns a negative ratio. Zero revenue, equity, or total assets throws
 
+#### 12. Liquidity Ratios
+
+- **Functions**: `currentRatio()`, `quickRatio()`, `cashRatio()`, `liquidityRatios()`
+- **Formulas**:
+  - Current: `Current Assets / Current Liabilities`
+  - Quick: `(Current Assets - Inventory) / Current Liabilities`
+  - Cash: `Cash & Cash Equivalents / Current Liabilities`
+- **Use**: Credit analysis and short-term financial health
+- **Returns**: Dimensionless numbers, not percentages. Zero current liabilities returns `Infinity`
+- **Healthy ranges** (rules of thumb; they vary by industry): current > 1.5, quick > 1.0, cash > 0.2
+
 ### Asset Management
 
 #### 14. Straight-Line Depreciation
@@ -210,15 +221,6 @@ This document contains all **easy-level** financial formulas that can be impleme
 - **ROE**: `Net Income / Equity`
 - **ROA**: `Net Income / Assets`
 - **Implementation**: Basic division operations
-
-#### 18. Liquidity Ratios
-
-- **Current Ratio**: `Current Assets / Current Liabilities`
-- **Quick Ratio**: `(Current Assets - Inventory) / Current Liabilities`
-- **Cash Ratio**: `Cash / Current Liabilities`
-- **Implementation**: Arithmetic operations
-
-
 
 ### Depreciation
 
@@ -478,6 +480,13 @@ This creates a solid foundation for medium and hard formulas in subsequent relea
 12. Option Payoffs
 13. Profitability Ratios
 14. Liquidity Ratios
+
+9. Holding Period Return
+10. Payback Period
+11. Remaining Balance
+12. Option Payoffs
+13. Expected Return
+14. Profitability Ratios
 
 ---
 
