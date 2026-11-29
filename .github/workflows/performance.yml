@@ -7,6 +7,10 @@ on:
       - "src/**"
       - "benchmarks/**"
 
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   benchmark:
     name: Performance Check
