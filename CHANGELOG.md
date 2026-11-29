@@ -70,6 +70,10 @@ Negative income yields a negative ratio. Zero revenue, equity, or total assets t
 
 - **`crossRate`** - Derive an A/C exchange rate from two rates against a common currency. Each leg may be quoted in either direction (EUR/USD or USD/EUR).
 - **`arbitrageWarning`** - Report when a direct quote disagrees with that cross by more than a relative tolerance (default 1 basis point).
+- **`convertWithFees`** — convert at a mid-market rate and return `grossAmount`, `fees`, `netAmount`, and `effectiveRate`.
+  - `feePercent` is a decimal fraction (`0.03` means 3%) of the converted principal.
+  - A flat fee in the **source** currency is deducted before conversion. A flat fee in the **target** currency is deducted after conversion and after the percentage fee.
+  - `spread` is the full bid-ask width and is applied as a **half-spread** on the mid rate (`sell`: mid - spread/2, `buy`: mid + spread/2).
 
 ## [2.3.0] - 2026-02-06
 
