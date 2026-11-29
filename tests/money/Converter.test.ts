@@ -10,6 +10,7 @@ describe("Converter", () => {
     const usd = Money.fromMajor("100", USD);
     const eur = converter.convert(usd, "EUR");
     expect(eur.currency.code).toBe("EUR");
+    expect(eur.minor).toBe(8500n);
   });
 
   it("should not convert when currencies are the same", () => {

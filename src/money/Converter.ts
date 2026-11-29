@@ -2,7 +2,8 @@ import { Money } from "./Money";
 import { Currency } from "../currency/Currency";
 import { getCurrency } from "../currency/registry";
 import { InvalidArgumentError } from "../errors";
-import { RoundingMode } from "../rounding";
+import { RoundingMode, divideWithRounding } from "../rounding";
+import { rateToRational } from "./arithmetic";
 
 /**
  * Handles currency conversion using exchange rates.
@@ -14,6 +15,10 @@ import { RoundingMode } from "../rounding";
 export class Converter {
   private rates: Record<string, number>;
   private base: string;
+  private rationals = new Map<
+    string,
+    { numerator: bigint; denominator: bigint }
+  >();
 
   /**
    * Creates a new Converter.
@@ -49,8 +54,8 @@ export class Converter {
       return money;
     }
 
-    const fromRate = this.rates[money.currency.code];
-    const toRate = this.rates[targetCurrency.code];
+    const fromRate = this.rational(money.currency.code);
+    const toRate = this.rational(targetCurrency.code);
 
     if (fromRate === undefined || toRate === undefined) {
       throw new Error(
@@ -58,43 +63,42 @@ export class Converter {
       );
     }
 
-    if (
-      !Number.isFinite(fromRate) ||
-      !Number.isFinite(toRate) ||
-      fromRate <= 0 ||
-      toRate <= 0
-    ) {
+    // targetMinor = sourceMinor * (to / from) * 10^(targetDecimals - sourceDecimals)
+    const decimalShift = targetCurrency.decimals - money.currency.decimals;
+    let numerator = money.minor * toRate.numerator * fromRate.denominator;
+    let denominator = toRate.denominator * fromRate.numerator;
+    if (decimalShift > 0) {
+      numerator *= 10n ** BigInt(decimalShift);
+    } else if (decimalShift < 0) {
+      denominator *= 10n ** BigInt(-decimalShift);
+    }
+
+    const minor =
+      numerator % denominator === 0n
+        ? numerator / denominator
+        : divideWithRounding(numerator, denominator, RoundingMode.HALF_EVEN);
+    return Money.fromMinor(minor, targetCurrency);
+  }
+
+  /**
+   * A rate is parsed once per currency. Missing rates stay missing.
+   * Zero, negative, and non-finite rates throw on use.
+   */
+  private rational(
+    code: string,
+  ): { numerator: bigint; denominator: bigint } | undefined {
+    if (this.rates[code] === undefined) return undefined;
+    const cached = this.rationals.get(code);
+    if (cached) return cached;
+
+    const rate = this.rates[code];
+    if (!Number.isFinite(rate) || rate <= 0) {
       throw new InvalidArgumentError(
         "Exchange rate must be a finite number greater than zero",
       );
     }
-
-    // Calculate the exchange rate ratio
-    const ratio = toRate / fromRate;
-
-    // Adjust for difference in decimal places
-    // targetMinor = sourceMinor * ratio * 10^(targetDecimals - sourceDecimals)
-    const decimalAdjustment =
-      10 ** (targetCurrency.decimals - money.currency.decimals);
-
-    // We use the multiply method of Money which handles rounding.
-    // Default rounding is usually needed for conversion.
-    // We'll use the default rounding (HALF_EVEN is common for money, but Money.multiply requires explicit if fractional).
-    // Let's assume standard rounding (HALF_UP) or require options?
-    // For ease of use, we should probably default to HALF_UP or similar.
-    // But Money.multiply throws if rounding is needed and not provided.
-
-    // Let's pass a default rounding mode.
-    // We need to import RoundingMode.
-
-    const multiplier = ratio * decimalAdjustment;
-
-    // We need to access the internal multiply or use the public one.
-    // Public one: money.multiply(multiplier, { rounding: 'HALF_EVEN' })
-
-    const convertedAmount = money.multiply(multiplier, {
-      rounding: RoundingMode.HALF_EVEN,
-    });
-    return Money.fromMinor(convertedAmount.minor, targetCurrency);
+    const rational = rateToRational(rate);
+    this.rationals.set(code, rational);
+    return rational;
   }
 }

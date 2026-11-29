@@ -88,25 +88,60 @@ export function divide(
   return divideWithRounding(product, numerator, rounding);
 }
 
+/**
+ * Decimal places kept when a floating exchange rate is stored as a rational.
+ * Matches `convertWithFees`: wide enough for FX pipettes, coarse enough to
+ * drop binary float dust.
+ */
+export const RATE_DECIMALS = 12;
+
+/**
+ * Turns a positive finite rate into a rational at {@link RATE_DECIMALS}.
+ * The denominator is always `10 ** RATE_DECIMALS`.
+ */
+export function rateToRational(rate: number): {
+  numerator: bigint;
+  denominator: bigint;
+} {
+  const fixed = rate.toFixed(RATE_DECIMALS);
+  const dot = fixed.indexOf(".");
+  let digits = fixed.slice(0, dot) + fixed.slice(dot + 1);
+  digits = digits.replace(/^0+/, "");
+  if (digits === "" || digits === "-") {
+    digits = "0";
+  }
+  return {
+    numerator: BigInt(digits),
+    denominator: 10n ** BigInt(RATE_DECIMALS),
+  };
+}
+
 function parseMultiplier(multiplier: string | number): {
   numerator: bigint;
   denominator: bigint;
 } {
-  const s = multiplier.toString();
+  // Safe integers are already exact minor-unit factors. `2` and `3` never
+  // need a decimal string. Values outside the safe range fall through so
+  // scientific notation still throws.
+  if (typeof multiplier === "number" && Number.isSafeInteger(multiplier)) {
+    return { numerator: BigInt(multiplier), denominator: 1n };
+  }
 
-  // Check for scientific notation
-  if (/[eE]/.test(s)) {
+  const s = typeof multiplier === "string" ? multiplier : multiplier.toString();
+
+  let exp = s.indexOf("e");
+  if (exp === -1) exp = s.indexOf("E");
+  if (exp !== -1) {
     throw new Error("Scientific notation not supported");
   }
 
-  const parts = s.split(".");
-  if (parts.length > 2) {
+  const dot = s.indexOf(".");
+  if (dot !== -1 && s.indexOf(".", dot + 1) !== -1) {
     throw new Error("Invalid number format");
   }
 
-  const integerPart = parts[0];
-  const fractionalPart = parts[1] || "";
-
+  const integerPart = dot === -1 ? s : s.slice(0, dot);
+  const fractionalPart = dot === -1 ? "" : s.slice(dot + 1);
   const denominator = 10n ** BigInt(fractionalPart.length);
   const numerator = BigInt(integerPart + fractionalPart);
 
