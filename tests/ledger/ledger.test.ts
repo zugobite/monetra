@@ -198,23 +198,22 @@ describe("Ledger", () => {
     expect(restored.verify()).toBe(true);
   });
 
-  it("snapshot checksum should be computed from entries", () => {
+  it("snapshot checksum is the last entry hash", () => {
     const ledger = new Ledger(USD);
     ledger.record(Money.fromMajor("1.00", USD), { type: "deposit" });
+    ledger.record(Money.fromMajor("2.00", USD), { type: "deposit" });
 
-    verification.setHashFunction((data) => {
-      if (!data.includes('"entries"')) {
-        throw new Error("missing entries in snapshot checksum input");
-      }
-      return "CHECK";
+    const snap = ledger.snapshot();
+    expect(snap.checksum).toBe(snap.entries[1].hash);
+    expect(snap.checksum).not.toBe(snap.entries[0].hash);
+
+    const nodeCrypto = require("crypto");
+    verification.setHashFunction(() => {
+      throw new Error("snapshot should reuse the last entry hash");
     });
-
     try {
-      const snap = ledger.snapshot();
-      expect(snap.checksum).toBe("CHECK");
+      expect(ledger.snapshot().checksum).toBe(snap.entries[1].hash);
     } finally {
-      // Restore default sync hashing
-      const nodeCrypto = require("crypto");
       verification.setHashFunction((data) =>
         nodeCrypto.createHash("sha256").update(data).digest("hex")
       );
@@ -246,10 +245,7 @@ describe("Ledger", () => {
     const ledger = new Ledger(USD);
 
     // Force async hashing so snapshotAsync/recordAsync paths are exercised.
-    verification.setHashFunction(async (data) => {
-      if (data.includes('"entries"')) return "ASYNC_CHECK";
-      return `ENTRY:${data}`;
-    });
+    verification.setHashFunction(async (data) => `ENTRY:${data}`);
 
     try {
       await ledger.recordAsync(Money.fromMajor("10.00", USD), { type: "deposit" });
@@ -258,7 +254,7 @@ describe("Ledger", () => {
       const snapshot = await ledger.snapshotAsync();
       expect(snapshot.entries.length).toBe(2);
       expect(snapshot.balance.equals(Money.fromMajor("8.00", USD))).toBe(true);
-      expect(snapshot.checksum).toBe("ASYNC_CHECK");
+      expect(snapshot.checksum).toBe(snapshot.entries[1].hash);
 
       const restored = await Ledger.fromSnapshotAsync(snapshot);
       expect(restored.getBalance().equals(Money.fromMajor("8.00", USD))).toBe(true);

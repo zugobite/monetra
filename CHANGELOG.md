@@ -85,6 +85,13 @@ Negative income yields a negative ratio. Zero revenue, equity, or total assets t
 - Zero current liabilities returns `Infinity` (no short-term obligations to cover), including when the numerator is also zero. Currency is validated first
 - Typical healthy ranges, which vary by industry: current > 1.5, quick > 1.0, cash > 0.2 (`HEALTHY_LIQUIDITY_RANGES`)
 
+### Changed
+
+- New ledger and double-entry entries hash a fixed field string instead of `JSON.stringify`. The snapshot checksum is the last entry hash, so snapshot does not hash the history again. Snapshots written earlier omit `hashVersion` and still verify with the JSON preimage.
+- `Money.allocate` uses safe-integer ratios directly and skips the remainder sort when the amount divides evenly.
+- `Money.multiply` and `Money.divide` accept a safe integer without parsing a decimal string.
+- `Converter.convert` applies each exchange rate as a 12-decimal rational with `HALF_EVEN`, instead of multiplying by a binary float.
+
 ### Fixed
 
 - `futureValue` and `presentValue` reject a compounding frequency that is zero or not finite, instead of returning the original amount.

@@ -10,14 +10,19 @@ import {
   TrialBalanceEntry,
   DoubleEntrySnapshot,
 } from "./JournalEntry";
-import { generateHashSync } from "./verification";
+import {
+  emptyLedgerChecksumSync,
+  generateHashSync,
+  journalEntryHashSync,
+  LEDGER_HASH_VERSION,
+} from "./verification";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 import { randomUUID } from "crypto";
 
 /**
  * Current snapshot format version.
  */
-const SNAPSHOT_VERSION = 1;
+const SNAPSHOT_VERSION = 2;
 
 /**
  * Error thrown when a journal entry is not balanced.
@@ -235,11 +240,12 @@ export class DoubleEntryLedger {
       isVoided: false,
     };
 
-    const hash = generateHashSync(entryContent);
+    const hash = journalEntryHashSync(entryContent);
 
     const entry: JournalEntry = Object.freeze({
       ...entryContent,
       hash,
+      hashVersion: LEDGER_HASH_VERSION,
     });
 
     // Post to accounts
@@ -526,7 +532,10 @@ export class DoubleEntryLedger {
         isVoided: false,
       };
 
-      const calculatedHash = generateHashSync(content);
+      const calculatedHash =
+        entry.hashVersion === LEDGER_HASH_VERSION
+          ? journalEntryHashSync(content)
+          : generateHashSync(content);
       if (entry.hash !== calculatedHash) return false;
     }
     return true;
@@ -557,10 +566,10 @@ export class DoubleEntryLedger {
       nextEntryNumber: this.nextEntryNumber,
       currency: this.currency,
       createdAt: new Date(),
-      checksum: generateHashSync({
-        accounts,
-        journalEntries: this.journalEntries,
-      }),
+      checksum:
+        this.journalEntries.length === 0
+          ? emptyLedgerChecksumSync()
+          : this.journalEntries[this.journalEntries.length - 1].hash,
     };
   }
 

@@ -25,6 +25,11 @@ export interface Entry {
   createdAt: Date;
   hash: string; // For integrity verification
   previousHash: string | null;
+  /**
+   * Preimage format for `hash`. Absent on snapshots written before the
+   * canonical field string. Those entries still verify with the JSON preimage.
+   */
+  hashVersion?: number;
 }
 
 export interface LedgerSnapshot {
