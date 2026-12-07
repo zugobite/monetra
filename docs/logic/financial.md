@@ -1,6 +1,8 @@
 # Financial API Reference
 
-Monetra provides financial calculation functions for compound interest, loan amortization, and investment analysis using integer-based arithmetic.
+Monetra provides financial calculation functions for compound interest, loan amortization, investment analysis, and option payoff using integer-based arithmetic.
+
+Monetra provides financial calculation functions for compound interest, loan amortization, investment analysis, and financial ratios using integer-based arithmetic.
 
 ---
 
@@ -15,19 +17,41 @@ Monetra provides financial calculation functions for compound interest, loan amo
 - [Loan Calculations](#loans)
   - [pmt()](#pmt)
   - [loan()](#loan)
+  - [remainingBalance()](#remainingbalance)
 - [Investment Analysis](#investment)
   - [roi()](#roi)
+  - [holdingPeriodReturn()](#holdingperiodreturn)
   - [currentYield()](#currentyield)
   - [npv()](#npv)
   - [irr()](#irr)
+  - [expectedReturn()](#expectedreturn)
+  - [validateScenarios()](#validatescenarios)
+  - [paybackPeriod()](#paybackperiod)
+  - [paybackPeriodUneven()](#paybackperioduneven)
 - [Asset Management](#asset-management)
   - [straightLineDepreciation()](#straightlinedepreciation)
+- [Options](#options)
+  - [optionPayoff()](#optionpayoff)
+  - [optionProfit()](#optionprofit)
+  - [optionBreakeven()](#optionbreakeven)
 - [Financial Ratios](#ratios)
   - [debtToEquity()](#debttoequity)
   - [debtToAssets()](#debttoassets)
   - [interestCoverage()](#interestcoverage)
   - [equityMultiplier()](#equitymultiplier)
   - [leverageRatios()](#leverageratios)
+  - [grossMargin()](#grossmargin)
+  - [operatingMargin()](#operatingmargin)
+  - [netMargin()](#netmargin)
+  - [returnOnEquity()](#returnonequity)
+  - [returnOnAssets()](#returnonassets)
+  - [profitabilityRatios()](#profitabilityratios)
+  - [Interpreting profitability ratios](#interpreting-profitability)
+
+  - [currentRatio()](#currentratio)
+  - [quickRatio()](#quickratio)
+  - [cashRatio()](#cashratio)
+  - [liquidityRatios()](#liquidityratios)
 - [Rate Utilities](#rates)
 
 ---
@@ -59,7 +83,7 @@ function futureValue(
 - `presentValue` - Initial investment amount
 - `options.rate` - Annual interest rate as decimal
 - `options.years` - Investment duration in years
-- `options.compoundingPerYear` - How often interest compounds (default: 12)
+- `options.compoundingPerYear` - How often interest compounds (default: 12). Must be a finite number greater than zero. Zero is rejected because `n = 0` would make the compound factor `1` and return the original amount.
 - `options.rounding` - Rounding mode for calculations
 
 **Returns:** Future value as `Money`
@@ -838,6 +862,72 @@ const totalInterest = computed(() =>
 
 ---
 
+### remainingBalance() {#remainingbalance}
+
+Remaining principal after a given number of payments on a fully amortizing loan.
+
+The textbook formula is the unrounded outstanding balance:
+
+$$\text{Balance} = P \times \frac{(1 + r)^n - (1 + r)^p}{(1 + r)^n - 1}$$
+
+When the periodic rate is zero this reduces to $P \times (n - p) / n$.
+
+`loan()` does not use that formula. It rounds the level payment to the currency's minor units, rounds interest on the running balance each period (`HALF_EVEN` by default), and adjusts the final payment so the balance is exactly zero. Those steps diverge from the closed form, so `remainingBalance()` walks the same amortization and returns the balance `loan()` publishes at that period.
+
+Two cases where the rounded closed form and the schedule disagree:
+
+- Zero interest, $100.01 over 2 payments. Half of $100.01 rounds to $50.00, but the schedule balance after the first payment is $50.01. The leftover cent stays on the principal until the last payment.
+- $10,000 at 5% for 12 months. After the first payment the closed form rounds to $9,185.59 and the schedule balance is $9,185.60.
+
+`paymentsMade: 0` returns the original principal. The final payment returns zero.
+
+```typescript
+function remainingBalance(options: {
+  principal: Money;
+  annualRate: number; // e.g., 0.05 for 5%
+  totalPeriods: number; // Total number of payments
+  paymentsMade: number; // Payments already made
+  periodsPerYear?: number; // Default: 12 (monthly)
+  rounding?: RoundingMode; // Default: HALF_EVEN, same as loan()
+}): Money;
+```
+
+**Returns:** Remaining principal as `Money`
+
+**Throws:** `InvalidArgumentError` if `totalPeriods` is not a positive integer, `paymentsMade` is not an integer from 0 through `totalPeriods`, `periodsPerYear` is not positive, or `annualRate` is not finite.
+
+**Examples:**
+
+<details open>
+<summary><strong>TypeScript</strong></summary>
+
+```typescript
+import { money, loan, remainingBalance } from "monetra";
+
+const principal = money("10000.00", "USD");
+
+// Payoff quote after the first monthly payment
+const balance = remainingBalance({
+  principal,
+  annualRate: 0.05,
+  totalPeriods: 12,
+  paymentsMade: 1,
+});
+console.log(balance.format()); // "$9,185.60"
+
+// Same figure as the amortization schedule
+const schedule = loan({
+  principal,
+  annualRate: 0.05,
+  periods: 12,
+});
+console.log(schedule[0].balance.format()); // "$9,185.60"
+```
+
+</details>
+
+---
+
 ### totalInterest() {#totalinterest}
 
 Calculates the total interest paid over the life of a loan using the payment formula.
@@ -1035,6 +1125,63 @@ const final = money("1150.00", "USD");
 
 const result = roi(initial, final);
 console.log(`ROI: ${(result * 100).toFixed(2)}%`); // "ROI: 15.00%"
+```
+
+### holdingPeriodReturn() {#holdingperiodreturn}
+
+Calculates the holding period return (HPR), the total return on an investment over the time it was held. The result includes price change and income such as dividends or interest.
+
+**This return is not annualized.** `0.12` means 12% over the whole holding period, whether that period was a month or several years. It is not a yearly rate.
+
+**Formula:** $HPR = \frac{Ending\ Value - Beginning\ Value + Income}{Beginning\ Value}$
+
+```typescript
+interface HoldingPeriodOptions {
+  beginningValue: Money;
+  endingValue: Money;
+  income?: Money; // Dividends, interest, etc. Defaults to 0.
+}
+
+function holdingPeriodReturn(options: HoldingPeriodOptions): number;
+```
+
+**Parameters:**
+
+- `beginningValue` - Value of the position when it was acquired. Must be positive.
+- `endingValue` - Value of the position at the end of the holding period.
+- `income` - Cash income received while the position was held. Defaults to zero in the same currency as `beginningValue`.
+
+All `Money` inputs must use the same currency.
+
+**Returns:** Holding period return as a decimal (e.g., 0.12 for a 12% total return). Not an annualized rate.
+
+**Throws:**
+
+- `CurrencyMismatchError` if the inputs do not share a currency
+- `InvalidArgumentError` if `beginningValue` is zero or negative
+
+**Examples:**
+
+```typescript
+import { money, holdingPeriodReturn } from "monetra";
+
+// Bought at $1,000, sold at $1,100, and received $20 of dividends.
+// (1100 - 1000 + 20) / 1000 = 0.12
+const hpr = holdingPeriodReturn({
+  beginningValue: money("1000.00", "USD"),
+  endingValue: money("1100.00", "USD"),
+  income: money("20.00", "USD"),
+});
+console.log(`Holding period return: ${(hpr * 100).toFixed(2)}%`);
+// "Holding period return: 12.00%"
+// 12% for the period held, not an annual rate.
+
+// A price decline is a negative return.
+const loss = holdingPeriodReturn({
+  beginningValue: money("1000.00", "USD"),
+  endingValue: money("800.00", "USD"),
+});
+console.log(loss); // -0.2
 ```
 
 ### currentYield() {#currentyield}
@@ -1317,6 +1464,182 @@ function IRRCalculator() {
 
 ---
 
+### expectedReturn() {#expectedreturn}
+
+Calculates the expected return of a set of scenarios.
+
+**Formula:** $E(R) = \sum_{i} (P_i \times R_i)$
+
+```typescript
+interface Scenario {
+  probability: number; // 0 to 1
+  return: number; // Decimal return, negative for a loss
+}
+
+function expectedReturn(scenarios: Scenario[]): number;
+```
+
+**Parameters:**
+
+- `scenarios` - Possible outcomes. Each probability is between 0 and 1, and the probabilities sum to 1.
+
+**Returns:** Expected return as a decimal (e.g., 0.04 for 4%)
+
+**Throws:**
+
+- `InvalidArgumentError` if a probability is less than 0 or greater than 1
+- `InvalidArgumentError` if the probabilities do not sum to 1
+- `InvalidArgumentError` if a return is not a finite number
+
+**Examples:**
+
+```typescript
+import { expectedReturn } from "monetra";
+
+// 60% chance of +10%, 40% chance of -5%
+const result = expectedReturn([
+  { probability: 0.6, return: 0.1 },
+  { probability: 0.4, return: -0.05 },
+]);
+
+console.log(`E(R): ${(result * 100).toFixed(2)}%`); // "E(R): 4.00%"
+```
+
+### validateScenarios() {#validatescenarios}
+
+Checks that scenario probabilities form a valid distribution.
+
+```typescript
+function validateScenarios(scenarios: Scenario[]): boolean;
+```
+
+**Parameters:**
+
+- `scenarios` - Possible outcomes to check
+
+**Returns:** `true` when every probability is between 0 and 1 inclusive and the probabilities sum to 1 within a small tolerance. Returns `false` otherwise. Does not throw.
+
+**Examples:**
+
+```typescript
+import { validateScenarios, expectedReturn } from "monetra";
+
+const scenarios = [
+  { probability: 0.6, return: 0.1 },
+  { probability: 0.4, return: -0.05 },
+];
+
+if (validateScenarios(scenarios)) {
+  console.log(expectedReturn(scenarios)); // 0.04
+}
+```
+
+---
+
+### paybackPeriod() {#paybackperiod}
+
+Payback period for a uniform cash flow: how many periods it takes to recover an initial investment when every period pays the same amount.
+
+**Formula:** $\text{Payback Period} = \frac{\text{Initial Investment}}{\text{Periodic Cash Flow}}$
+
+```typescript
+function paybackPeriod(
+  initialInvestment: Money,
+  annualCashFlow: Money,
+): number;
+```
+
+**Parameters:**
+
+- `initialInvestment` - Positive amount to recover
+- `annualCashFlow` - Constant positive cash flow each period
+
+**Returns:** Periods required (typically years). May be fractional, for example `3.5`.
+
+**Throws:**
+
+- `CurrencyMismatchError` if the amounts use different currencies
+- `InvalidArgumentError` if the investment is not positive
+- `InvalidArgumentError` if the investment is never recovered (the periodic cash flow is zero or negative)
+
+**Limitations:**
+
+Payback period ignores the time value of money: a dollar received in a later period counts the same as a dollar received now. The uniform formula also has no project life, so it does not look at cash flows beyond the recovery point. For discounted analysis, use [`npv()`](#npv). Discounted payback period is not implemented.
+
+**Examples:**
+
+```typescript
+import { money, paybackPeriod } from "monetra";
+
+const investment = money("100000.00", "USD");
+const annual = money("25000.00", "USD");
+
+const years = paybackPeriod(investment, annual);
+console.log(years); // 4
+```
+
+### paybackPeriodUneven() {#paybackperioduneven}
+
+Payback period when cash flows differ by period. The function walks the series until the cumulative inflow recovers the investment, then interpolates inside the recovery period:
+
+$\text{Payback} = A + \frac{B}{C}$
+
+- $A$ — number of whole periods before the investment is recovered
+- $B$ — amount still unrecovered at the start of the recovery period
+- $C$ — cash flow during the recovery period
+
+```typescript
+function paybackPeriodUneven(
+  initialInvestment: Money,
+  cashFlows: Money[],
+): number;
+```
+
+**Parameters:**
+
+- `initialInvestment` - Positive amount to recover. Not included in `cashFlows`.
+- `cashFlows` - Cash flow of each successive period, period 1 first
+
+**Returns:** Periods required. `2.6` means the investment is recovered 0.6 of the way through the third period.
+
+**Throws:**
+
+- `CurrencyMismatchError` if any cash flow uses a different currency than the investment
+- `InvalidArgumentError` if the investment is not positive
+- `InvalidArgumentError` if the cumulative cash flows never recover the investment, including when `cashFlows` is empty
+
+Zero or negative cash flows increase the unrecovered balance (or leave it unchanged). They are not used as the interpolation period.
+
+**Limitations:**
+
+Cash flows after the recovery period do not change the result. The metric also ignores the time value of money. For discounted analysis, use [`npv()`](#npv). Discounted payback period is not implemented.
+
+**Examples:**
+
+```typescript
+import { money, paybackPeriodUneven } from "monetra";
+
+// Cumulative inflow is 9,000 after three years.
+// The remaining 1,000 is 0.2 of the fourth year's 5,000 → 3.2 years.
+const years = paybackPeriodUneven(money("10000.00", "USD"), [
+  money("2000.00", "USD"),
+  money("3000.00", "USD"),
+  money("4000.00", "USD"),
+  money("5000.00", "USD"),
+]);
+console.log(years); // 3.2
+
+// A later inflow is ignored once the investment has already been recovered.
+const screened = paybackPeriodUneven(money("100.00", "USD"), [
+  money("60.00", "USD"),
+  money("40.00", "USD"),
+  money("9999.00", "USD"),
+]);
+console.log(screened); // 2
+```
+
+---
+
 ## Asset Management {#asset-management}
 
 ### straightLineDepreciation() {#straightlinedepreciation}
@@ -1383,6 +1706,96 @@ const schedule = result.schedule();
 //   ...
 //   { year: 5, depreciation: "$1,800.00", bookValue: "$1,000.00" }
 // ]
+```
+
+## Options {#options}
+
+Long call and put values at expiration. Every `Money` argument must use the same currency. Payoff is floored at zero. Profit subtracts the premium paid, so it can be negative. The loss on a long option is limited to that premium.
+
+```typescript
+type OptionType = "call" | "put";
+
+function optionPayoff(
+  type: OptionType,
+  spotPrice: Money,
+  strikePrice: Money,
+): Money;
+
+function optionProfit(
+  type: OptionType,
+  spotPrice: Money,
+  strikePrice: Money,
+  premium: Money,
+): Money;
+
+function optionBreakeven(
+  type: OptionType,
+  strikePrice: Money,
+  premium: Money,
+): Money;
+```
+
+### optionPayoff() {#optionpayoff}
+
+Intrinsic value at expiration.
+
+**Formulas:**
+
+- Call: $\max(S - K, 0)$
+- Put: $\max(K - S, 0)$
+
+**Returns:** Payoff as `Money`. Never negative. Out-of-the-money and at-the-money options return zero.
+
+**Throws:**
+
+- `CurrencyMismatchError` if spot and strike currencies differ
+- `InvalidArgumentError` if `type` is not `call` or `put`
+
+### optionProfit() {#optionprofit}
+
+Payoff after the premium paid.
+
+**Formula:** $\text{Profit} = \text{Payoff} - \text{Premium}$
+
+**Returns:** Profit as `Money`. Negative when the payoff does not cover the premium, down to the premium paid.
+
+**Throws:**
+
+- `CurrencyMismatchError` if any Money inputs use different currencies
+- `InvalidArgumentError` if `type` is not `call` or `put`
+
+### optionBreakeven() {#optionbreakeven}
+
+Spot price at which expiration profit is zero.
+
+**Formulas:**
+
+- Call: $K + \text{Premium}$
+- Put: $K - \text{Premium}$
+
+A long put whose premium is greater than the strike has no non-negative break-even price. The result is still strike minus premium, and it is negative.
+
+**Throws:**
+
+- `CurrencyMismatchError` if strike and premium currencies differ
+- `InvalidArgumentError` if `type` is not `call` or `put`
+
+**Examples:**
+
+```typescript
+import { money, optionBreakeven, optionPayoff, optionProfit } from "monetra";
+
+const strike = money("100.00", "USD");
+const premium = money("5.00", "USD");
+const spot = money("110.00", "USD");
+
+optionPayoff("call", spot, strike); // $10.00
+optionProfit("call", spot, strike, premium); // $5.00
+optionBreakeven("call", strike, premium); // $105.00
+
+optionPayoff("put", spot, strike); // $0.00
+optionProfit("put", spot, strike, premium); // -$5.00
+optionBreakeven("put", strike, premium); // $95.00
 ```
 
 ## Financial Ratios {#ratios}
@@ -1456,6 +1869,247 @@ interface LeverageResult {
 }
 ```
 
+### grossMargin() {#grossmargin}
+
+Share of revenue left after cost of goods sold.
+
+**Formula:** $\text{Gross Margin} = \frac{\text{Revenue} - \text{COGS}}{\text{Revenue}}$
+
+```typescript
+function grossMargin(revenue: Money, cogs: Money): number;
+```
+
+**Returns:** Decimal (`0.38` for 38%). COGS is a positive cost. A negative result means goods were sold below cost.
+
+**Throws:** `CurrencyMismatchError` when the currencies differ. `InvalidArgumentError` when revenue is zero.
+
+### operatingMargin() {#operatingmargin}
+
+Profit from core operations, before interest and tax, per dollar of revenue.
+
+**Formula:** $\text{Operating Margin} = \frac{\text{Operating Income}}{\text{Revenue}}$
+
+```typescript
+function operatingMargin(revenue: Money, operatingIncome: Money): number;
+```
+
+**Returns:** Decimal. Negative operating income produces a negative margin.
+
+**Throws:** `CurrencyMismatchError` when the currencies differ. `InvalidArgumentError` when revenue is zero.
+
+### netMargin() {#netmargin}
+
+Bottom-line profit after interest and tax, per dollar of revenue.
+
+**Formula:** $\text{Net Margin} = \frac{\text{Net Income}}{\text{Revenue}}$
+
+```typescript
+function netMargin(revenue: Money, netIncome: Money): number;
+```
+
+**Returns:** Decimal. A net loss produces a negative margin.
+
+**Throws:** `CurrencyMismatchError` when the currencies differ. `InvalidArgumentError` when revenue is zero.
+
+### returnOnEquity() {#returnonequity}
+
+Profit per dollar of shareholders' equity (ROE).
+
+**Formula:** $\text{ROE} = \frac{\text{Net Income}}{\text{Shareholders' Equity}}$
+
+```typescript
+function returnOnEquity(netIncome: Money, equity: Money): number;
+```
+
+**Returns:** Decimal. Negative equity is accepted and inverts the sign.
+
+**Throws:** `CurrencyMismatchError` when the currencies differ. `InvalidArgumentError` when equity is zero.
+
+### returnOnAssets() {#returnonassets}
+
+Profit per dollar of assets (ROA), independent of financing.
+
+**Formula:** $\text{ROA} = \frac{\text{Net Income}}{\text{Total Assets}}$
+
+```typescript
+function returnOnAssets(netIncome: Money, totalAssets: Money): number;
+```
+
+**Returns:** Decimal. A net loss produces a negative ROA.
+
+**Throws:** `CurrencyMismatchError` when the currencies differ. `InvalidArgumentError` when total assets are zero.
+
+### profitabilityRatios() {#profitabilityratios}
+
+Calculates all five profitability ratios from the amounts they need.
+
+```typescript
+function profitabilityRatios(
+  income: IncomeStatement,
+  balance: BalanceSheet,
+): ProfitabilityResult;
+
+interface IncomeStatement {
+  revenue: Money;
+  cogs: Money;
+  operatingIncome: Money;
+  netIncome: Money;
+}
+
+interface BalanceSheet {
+  totalAssets: Money;
+  shareholdersEquity: Money;
+}
+
+interface ProfitabilityResult {
+  grossMargin: number;
+  operatingMargin: number;
+  netMargin: number;
+  roe: number;
+  roa: number;
+}
+```
+
+```typescript
+import { money, profitabilityRatios } from "monetra";
+
+const ratios = profitabilityRatios(
+  {
+    revenue: money("12500000.00", "USD"),
+    cogs: money("7750000.00", "USD"),
+    operatingIncome: money("1875000.00", "USD"),
+    netIncome: money("1000000.00", "USD"),
+  },
+  {
+    totalAssets: money("8000000.00", "USD"),
+    shareholdersEquity: money("4000000.00", "USD"),
+  },
+);
+
+ratios.grossMargin; // 0.38
+ratios.operatingMargin; // 0.15
+ratios.netMargin; // 0.08
+ratios.roe; // 0.25
+ratios.roa; // 0.125
+```
+
+Every amount must use the same currency. The function does not convert.
+
+### Interpreting profitability ratios {#interpreting-profitability}
+
+All five functions return **decimals, not percentages**. `0.15` is 15%. Multiply by 100 only when presenting a figure. A ratio of `1` is 100% (for example, gross margin when COGS is zero). A ratio above `1` means the numerator exceeded the denominator.
+
+Compare peers that share an industry, a reporting period, and accounting policies. A grocery gross margin near `0.25` and a software gross margin near `0.80` are both ordinary. They are not evidence that one firm is better run.
+
+| Ratio | What a higher value usually means | What a negative value means |
+| ----- | --------------------------------- | --------------------------- |
+| Gross margin | More of each sales dollar survives the direct cost of goods | Goods were sold for less than their direct cost |
+| Operating margin | Core operations keep more of each sales dollar after operating expenses, and before interest and tax | Operating expenses exceeded gross profit |
+| Net margin | More of each sales dollar remains after interest, tax, and other non-operating items | The period was a net loss. A healthy gross margin can still end here when overhead, interest, or tax absorbs it |
+| ROE | More profit per dollar of book equity. Strength can come from margins, from asset turnover, or from leverage | A net loss, **or** positive profit divided by negative equity |
+| ROA | More profit per dollar of assets, whatever the mix of debt and equity | A net loss relative to the asset base |
+
+**ROE and leverage.** ROE rises when the firm finances assets with debt instead of equity (see [equityMultiplier()](#equitymultiplier)). Read ROE next to leverage, not on its own. ROA is the fairer comparison when capital structures differ. Asset-heavy businesses (utilities, banks, manufacturers) normally post lower ROAs than asset-light ones.
+
+**Sign convention.** Revenue and income are positive when the firm earned them and negative for a loss. COGS is a positive cost. Passing COGS already signed as a negative expense double-counts the subtraction and overstates gross margin.
+
+**Negative equity.** Accumulated losses can drive shareholders' equity below zero. The ratio is still calculated. Profit divided by negative equity is a negative ROE even though the period itself made money. Say that explicitly when you report it. Zero equity and zero assets are undefined and throw `InvalidArgumentError`.
+
+**Point in time vs. average.** Equity and assets are the balances you pass. Period-end balances are what the formulas use. If you want the common refinement of average equity or average assets, average the opening and closing balances yourself and pass that figure.
+
+**Currency and period.** Mixed currencies throw `CurrencyMismatchError`. Ratios are not meaningful across a revenue figure in one currency and an equity figure in another, and this module does not convert. Use amounts from the same reporting period.
+
+### currentRatio() {#currentratio}
+
+Calculates the current ratio.
+
+**Formula:** $\text{Current Ratio} = \frac{\text{Current Assets}}{\text{Current Liabilities}}$
+
+```typescript
+function currentRatio(currentAssets: Money, currentLiabilities: Money): number;
+```
+
+**Returns:** A dimensionless number, not a percentage. `2` means current assets cover current liabilities twice (2:1), not 200%.
+
+**Zero liabilities:** Returns `Infinity`. A balance sheet with no short-term obligations is not liquidity-constrained, so the ratio is unbounded rather than an error. This is the same choice `interestCoverage()` makes when interest expense is zero. `Infinity` is also returned when current assets are zero. Currency is checked first, so a mismatched currency still throws when liabilities are zero. Only an exact zero denominator uses this path; a negative liability amount is divided normally.
+
+### quickRatio() {#quickratio}
+
+Calculates the quick (acid-test) ratio. Inventory is excluded because it is usually the least liquid current asset.
+
+**Formula:** $\text{Quick Ratio} = \frac{\text{Current Assets} - \text{Inventory}}{\text{Current Liabilities}}$
+
+```typescript
+function quickRatio(
+  currentAssets: Money,
+  inventory: Money,
+  currentLiabilities: Money,
+): number;
+```
+
+**Returns:** A dimensionless number, not a percentage. The ratio is negative when inventory exceeds current assets.
+
+**Zero liabilities:** Returns `Infinity`, including when quick assets are also zero. All three amounts must share a currency.
+
+### cashRatio() {#cashratio}
+
+Calculates the cash ratio, the most conservative liquidity measure. Only cash and cash equivalents count as coverage.
+
+**Formula:** $\text{Cash Ratio} = \frac{\text{Cash and Cash Equivalents}}{\text{Current Liabilities}}$
+
+```typescript
+function cashRatio(cash: Money, currentLiabilities: Money): number;
+```
+
+**Returns:** A dimensionless number, not a percentage.
+
+**Zero liabilities:** Returns `Infinity`, including when cash is also zero.
+
+### liquidityRatios() {#liquidityratios}
+
+Calculates the current, quick, and cash ratios together. Every amount must share one currency.
+
+```typescript
+function liquidityRatios(inputs: {
+  currentAssets: Money;
+  currentLiabilities: Money;
+  inventory: Money;
+  cash: Money;
+}): LiquidityResult;
+
+interface LiquidityResult {
+  currentRatio: number;
+  quickRatio: number;
+  cashRatio: number;
+}
+```
+
+**Healthy ranges.** These are rules of thumb for general credit analysis. Acceptable levels vary by industry: retailers and grocers often operate with lower current ratios than software or services firms, and cash ratios depend on how quickly receivables convert. Compare a company with its own history and with peers before treating a miss as distress.
+
+| Ratio   | Healthy range |
+| ------- | ------------- |
+| Current | > 1.5         |
+| Quick   | > 1.0         |
+| Cash    | > 0.2         |
+
+`HEALTHY_LIQUIDITY_RANGES` exports those three minimums (`currentRatio: 1.5`, `quickRatio: 1.0`, `cashRatio: 0.2`).
+
+**Example:**
+
+```typescript
+import { money, liquidityRatios } from "monetra";
+
+const ratios = liquidityRatios({
+  currentAssets: money("450000.00", "USD"),
+  inventory: money("120000.00", "USD"),
+  cash: money("90000.00", "USD"),
+  currentLiabilities: money("200000.00", "USD"),
+});
+
+ratios.currentRatio; // 2.25
+ratios.quickRatio; // 1.65
+ratios.cashRatio; // 0.45
+```
 ## Rate Utilities {#rates}
 
 The `Rate` class provides type-safe handling of interest rates to avoid confusion between percentage (5%) and decimal (0.05) representations.

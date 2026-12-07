@@ -84,6 +84,7 @@ Monetra is architected in three distinct layers to ensure separation of concerns
 - **`Financial`**: Standardized implementation of TVM (Time Value of Money) formulas like `PMT`, `NPV`, `IRR`, and `Loan Amortization`.
 - **`Interest`**: Exact calculation of Compound vs. Simple interest with day-count conventions.
 - **`Depreciation`**: Asset lifecycle management (Straight-line, Declining balance).
+- **`Options`**: Long call and put payoff, profit, and break-even at expiration.
 
 #### Layer 3: The Audit (Compliance & Verification)
 
@@ -126,7 +127,7 @@ Monetra is more than a money library - it's a complete financial framework desig
 - Present/future value computations
 - Net Present Value (NPV) and Internal Rate of Return (IRR)
 - Depreciation methods (straight-line, declining balance)
-- Bond yield calculations and leverage metrics
+- Bond yield calculations, leverage metrics, profitability ratios (gross, operating, and net margin, ROE, ROA), and liquidity ratios
 
 **Transaction Ledger System**
 
@@ -140,6 +141,8 @@ Monetra is more than a money library - it's a complete financial framework desig
 
 - Multi-currency support with type-safe operations
 - Currency conversion with rate management
+- Cross rates from quotes against a common currency, including inverted pairs
+- Conversion quotes with percentage fees, flat fees, and bid-ask half-spreads (`convertWithFees`)
 - Historical exchange rate lookups
 - MoneyBag for aggregating different currencies
 - Mix-currency operation protection

@@ -5,6 +5,99 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+#### Holding Period Return
+
+- **`holdingPeriodReturn({ beginningValue, endingValue, income })`** - Total return over the time a position was held
+  - Formula: `HPR = (Ending Value - Beginning Value + Income) / Beginning Value`
+  - Income (dividends, interest) defaults to zero
+  - Returns a decimal (e.g., `0.12` for 12%)
+  - The result is the return for the holding period and is **not annualized**
+  - All `Money` inputs must share a currency
+  - Supports negative returns (losses)
+  - Example: `holdingPeriodReturn({ beginningValue: money("1000", "USD"), endingValue: money("1100", "USD"), income: money("20", "USD") })` returns `0.12`
+
+#### Expected Return
+
+- **`expectedReturn()`** - Probability-weighted expected return, `E(R) = Σ (Pᵢ × Rᵢ)`
+- **`validateScenarios()`** - Checks that each probability is between 0 and 1 and that probabilities sum to 1
+- **`Scenario`** - A scenario with a probability and a decimal return, including negative returns
+
+#### Option Payoff and Profit
+
+- **`optionPayoff(type, spotPrice, strikePrice)`** - Intrinsic value of a long call or put at expiration: `max(S - K, 0)` or `max(K - S, 0)`. The payoff is never negative.
+- **`optionProfit(type, spotPrice, strikePrice, premium)`** - Payoff minus the premium paid. Profit can be negative, and the loss on a long option is limited to the premium.
+- **`optionBreakeven(type, strikePrice, premium)`** - Expiration break-even spot: strike plus premium for calls, strike minus premium for puts.
+
+#### Investment Analysis
+
+- **`paybackPeriod(initialInvestment, annualCashFlow)`** - Payback period for a uniform cash flow
+  - Formula: `Initial Investment / Periodic Cash Flow`
+  - Returns the number of periods (may be fractional)
+  - Requires matching currencies and a positive investment
+  - Throws if the periodic cash flow never recovers the investment
+- **`paybackPeriodUneven(initialInvestment, cashFlows)`** - Payback period for uneven cash flows
+  - Interpolates inside the period where the investment is recovered
+  - Ignores cash flows after payback and the time value of money
+  - Throws if the cumulative cash flows never recover the investment
+
+#### Profitability Ratios
+
+- **`grossMargin(revenue, cogs)`** - Gross margin
+  - Formula: `(Revenue - COGS) / Revenue`
+  - Returns a decimal (`0.15` for 15%)
+  - Share of revenue left after the direct cost of goods sold
+- **`operatingMargin(revenue, operatingIncome)`** - Operating margin
+  - Formula: `Operating Income / Revenue`
+  - Profit from core operations, before interest and tax, per dollar of revenue
+- **`netMargin(revenue, netIncome)`** - Net margin
+  - Formula: `Net Income / Revenue`
+  - Bottom-line profit per dollar of revenue after interest and tax
+- **`returnOnEquity(netIncome, equity)`** - Return on equity (ROE)
+  - Formula: `Net Income / Shareholders' Equity`
+  - Profit generated for each dollar of book equity
+- **`returnOnAssets(netIncome, totalAssets)`** - Return on assets (ROA)
+  - Formula: `Net Income / Total Assets`
+  - Profit generated for each dollar of assets
+- **`profitabilityRatios(income, balance)`** - All five ratios from the income-statement and balance-sheet amounts those ratios need
+
+Negative income yields a negative ratio. Zero revenue, equity, or total assets throws `InvalidArgumentError`. Mixed currencies throw `CurrencyMismatchError`.
+
+- **`remainingBalance()`** - Remaining principal after a given number of payments. Matches the `loan()` schedule balance, including per-period rounding, rather than the unrounded closed form.
+
+- **`crossRate`** - Derive an A/C exchange rate from two rates against a common currency. Each leg may be quoted in either direction (EUR/USD or USD/EUR).
+- **`arbitrageWarning`** - Report when a direct quote disagrees with that cross by more than a relative tolerance (default 1 basis point).
+- **`convertWithFees`** — convert at a mid-market rate and return `grossAmount`, `fees`, `netAmount`, and `effectiveRate`.
+  - `feePercent` is a decimal fraction (`0.03` means 3%) of the converted principal.
+  - A flat fee in the **source** currency is deducted before conversion. A flat fee in the **target** currency is deducted after conversion and after the percentage fee.
+  - `spread` is the full bid-ask width and is applied as a **half-spread** on the mid rate (`sell`: mid - spread/2, `buy`: mid + spread/2).
+
+#### Liquidity Ratios
+
+- **`currentRatio(currentAssets, currentLiabilities)`** - Current assets / current liabilities
+- **`quickRatio(currentAssets, inventory, currentLiabilities)`** - (Current assets - inventory) / current liabilities
+- **`cashRatio(cash, currentLiabilities)`** - Cash and cash equivalents / current liabilities
+- **`liquidityRatios(inputs)`** - Calculates all three ratios at once
+- Results are dimensionless numbers, not percentages (`2` means 2:1, not 200%)
+- Zero current liabilities returns `Infinity` (no short-term obligations to cover), including when the numerator is also zero. Currency is validated first
+- Typical healthy ranges, which vary by industry: current > 1.5, quick > 1.0, cash > 0.2 (`HEALTHY_LIQUIDITY_RANGES`)
+
+### Changed
+
+- New ledger and double-entry entries hash a fixed field string instead of `JSON.stringify`. The snapshot checksum is the last entry hash, so snapshot does not hash the history again. Snapshots written earlier omit `hashVersion` and still verify with the JSON preimage.
+- `Money.allocate` uses safe-integer ratios directly and skips the remainder sort when the amount divides evenly.
+- `Money.multiply` and `Money.divide` accept a safe integer without parsing a decimal string.
+- `Converter.convert` applies each exchange rate as a 12-decimal rational with `HALF_EVEN`, instead of multiplying by a binary float.
+
+### Fixed
+
+- `futureValue` and `presentValue` reject a compounding frequency that is zero or not finite, instead of returning the original amount.
+- `DoubleEntryLedger.fromSnapshot` rejects a snapshot whose journal hash chain does not verify, or whose stored account totals do not match the journal lines.
+- `Converter.convert` rejects an exchange rate that is zero, negative, or not finite.
+
 ## [2.3.0] - 2026-02-06
 
 ### Added

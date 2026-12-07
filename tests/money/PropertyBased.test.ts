@@ -383,4 +383,24 @@ describe("Money Property-Based Tests", () => {
       );
     });
   });
+
+  describe("Minor units above 2^53", () => {
+    const aboveSafe = fc.bigInt({
+      min: 2n ** 53n + 1n,
+      max: 2n ** 60n,
+    });
+
+    it("stays exact through add, subtract, integer multiply, and decimal text", () => {
+      fc.assert(
+        fc.property(aboveSafe, (minor) => {
+          const money = Money.fromMinor(minor, "USD");
+          expect(money.minor).toBe(minor);
+          expect(money.add(1n).minor).toBe(minor + 1n);
+          expect(money.subtract(1n).minor).toBe(minor - 1n);
+          expect(money.multiply("3").minor).toBe(minor * 3n);
+          expect(Money.fromMajor(money.toDecimalString(), "USD").minor).toBe(minor);
+        }),
+      );
+    });
+  });
 });

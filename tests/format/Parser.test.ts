@@ -141,4 +141,37 @@ describe("Parser", () => {
       Intl.NumberFormat = original;
     }
   });
+
+  function elapsed(run: () => void): number {
+    const start = performance.now();
+    run();
+    return performance.now() - start;
+  }
+
+  it("parses a short amount, a few kilobytes, and about a million digits without hanging", () => {
+    const shortMs = elapsed(() => {
+      expect(parseToMinor("10.50", USD)).toBe(1050n);
+      expect(parseLocaleString("1,234.56", { locale: "en-US" })).toBe("1234.56");
+    });
+
+    const fewKbDigits = `1${"0".repeat(4_000)}`;
+    const fewKbGroups = `${"1,".repeat(2_000)}0.00`;
+    const fewKbMs = elapsed(() => {
+      expect(parseToMinor(fewKbDigits, USD)).toBe(BigInt(`${fewKbDigits}00`));
+      expect(parseLocaleString(fewKbGroups, { locale: "en-US" })).toBe(
+        `${"1".repeat(2_000)}0.00`,
+      );
+    });
+
+    const millionDigits = `1${"0".repeat(1_000_000)}`;
+    const millionGroups = `${"1,".repeat(500_000)}0.00`;
+    const millionMs = elapsed(() => {
+      expect(parseToMinor(millionDigits, JPY)).toBe(BigInt(millionDigits));
+      parseLocaleString(millionGroups, { locale: "en-US" });
+    });
+
+    expect(shortMs).toBeLessThan(1_000);
+    expect(fewKbMs).toBeLessThan(1_000);
+    expect(millionMs).toBeLessThan(5_000);
+  });
 });

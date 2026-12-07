@@ -8,8 +8,11 @@ import {
   TransactionType,
 } from "./types";
 import {
-  generateHash,
-  generateHashSync,
+  emptyLedgerChecksum,
+  emptyLedgerChecksumSync,
+  LEDGER_HASH_VERSION,
+  ledgerEntryHash,
+  ledgerEntryHashSync,
   verifyChain,
   verifyChainSync,
 } from "./verification";
@@ -18,7 +21,7 @@ import { randomUUID } from "crypto";
 /**
  * Current snapshot format version.
  */
-const SNAPSHOT_VERSION = 2;
+const SNAPSHOT_VERSION = 3;
 
 export class Ledger {
   private entries: Entry[] = [];
@@ -55,13 +58,12 @@ export class Ledger {
       previousHash,
     };
 
-    // Calculate hash (sync)
-    const hash = generateHashSync(content);
+    const hash = ledgerEntryHashSync(content);
 
-    // Create full entry
     const entry: Entry = {
       ...content,
       hash,
+      hashVersion: LEDGER_HASH_VERSION,
     };
 
     this.entries.push(Object.freeze(entry)); // Immutable
@@ -97,11 +99,12 @@ export class Ledger {
       previousHash,
     };
 
-    const hash = await generateHash(content);
+    const hash = await ledgerEntryHash(content);
 
     const entry: Entry = {
       ...content,
       hash,
+      hashVersion: LEDGER_HASH_VERSION,
     };
 
     this.entries.push(Object.freeze(entry));
@@ -187,7 +190,10 @@ export class Ledger {
       balance: this.getBalance(),
       currency: this.currency,
       createdAt: new Date(),
-      checksum: generateHashSync({ entries: this.entries }),
+      checksum:
+        this.entries.length === 0
+          ? emptyLedgerChecksumSync()
+          : this.entries[this.entries.length - 1].hash,
     };
   }
 
@@ -195,7 +201,10 @@ export class Ledger {
    * Exports a snapshot for backup/audit purposes (async version for browsers).
    */
   async snapshotAsync(): Promise<LedgerSnapshot> {
-    const checksum = await generateHash({ entries: this.entries });
+    const checksum =
+      this.entries.length === 0
+        ? await emptyLedgerChecksum()
+        : this.entries[this.entries.length - 1].hash;
     return {
       version: SNAPSHOT_VERSION,
       entries: [...this.entries],
