@@ -15,57 +15,119 @@ export function allocate(amount: bigint, ratios: number[]): bigint[] {
     throw new Error("Cannot allocate to empty ratios");
   }
 
-  // Scale ratios to integers
+  if (ratios.every(Number.isSafeInteger)) {
+    return allocateIntegers(amount, ratios);
+  }
+
+  return allocateDecimals(amount, ratios);
+}
+
+/**
+ * Integer ratios are already exact. Skip the decimal-string parse and, when
+ * the amount divides evenly, the remainder sort.
+ */
+function allocateIntegers(amount: bigint, ratios: number[]): bigint[] {
+  const normalized = new Array<bigint>(ratios.length);
+  let total = 0n;
+  for (let i = 0; i < ratios.length; i++) {
+    const ratio = BigInt(ratios[i]);
+    normalized[i] = ratio;
+    total += ratio;
+  }
+
+  if (total === 0n) {
+    throw new Error("Total ratio must be greater than zero");
+  }
+
+  const shares = new Array<bigint>(ratios.length);
+  let allocatedTotal = 0n;
+  for (let i = 0; i < normalized.length; i++) {
+    shares[i] = (amount * normalized[i]) / total;
+    allocatedTotal += shares[i];
+  }
+
+  const leftOver = amount - allocatedTotal;
+  if (leftOver === 0n) {
+    return shares;
+  }
+
+  // Same distribution as the decimal path: only a positive leftover is
+  // handed out, one minor unit at a time, largest remainder first.
+  // Equal remainders keep their original order (stable sort).
+  if (leftOver > 0n) {
+    const remainders = new Array<bigint>(ratios.length);
+    for (let i = 0; i < normalized.length; i++) {
+      remainders[i] = (amount * normalized[i]) % total;
+    }
+    giveLargestRemainders(shares, remainders, leftOver);
+  }
+
+  return shares;
+}
+
+function allocateDecimals(amount: bigint, ratios: number[]): bigint[] {
   const scaledRatios = ratios.map((r) => {
     const s = r.toString();
-    if (/[eE]/.test(s)) throw new Error("Scientific notation not supported");
-    const parts = s.split(".");
-    const decimals = parts[1] ? parts[1].length : 0;
-    const value = BigInt(parts[0] + (parts[1] || ""));
-    return { value, decimals };
+    let exp = s.indexOf("e");
+    if (exp === -1) exp = s.indexOf("E");
+    if (exp !== -1) throw new Error("Scientific notation not supported");
+    const dot = s.indexOf(".");
+    const decimals = dot === -1 ? 0 : s.length - dot - 1;
+    const digits = dot === -1 ? s : s.slice(0, dot) + s.slice(dot + 1);
+    return { value: BigInt(digits), decimals };
   });
 
-  const maxDecimals = Math.max(...scaledRatios.map((r) => r.decimals));
+  let maxDecimals = 0;
+  for (const ratio of scaledRatios) {
+    if (ratio.decimals > maxDecimals) maxDecimals = ratio.decimals;
+  }
 
   const normalizedRatios = scaledRatios.map((r) => {
     const factor = 10n ** BigInt(maxDecimals - r.decimals);
     return r.value * factor;
   });
 
-  const total = normalizedRatios.reduce((sum, r) => sum + r, 0n);
+  let total = 0n;
+  for (const ratio of normalizedRatios) total += ratio;
 
   if (total === 0n) {
     throw new Error("Total ratio must be greater than zero");
   }
 
-  const results: { share: bigint; remainder: bigint; index: number }[] = [];
+  const shares = new Array<bigint>(normalizedRatios.length);
+  const remainders = new Array<bigint>(normalizedRatios.length);
   let allocatedTotal = 0n;
 
   for (let i = 0; i < normalizedRatios.length; i++) {
     const ratio = normalizedRatios[i];
-    const share = (amount * ratio) / total;
-    const remainder = (amount * ratio) % total;
-
-    results.push({ share, remainder, index: i });
-    allocatedTotal += share;
+    const product = amount * ratio;
+    shares[i] = product / total;
+    remainders[i] = product % total;
+    allocatedTotal += shares[i];
   }
 
-  let leftOver = amount - allocatedTotal;
+  const leftOver = amount - allocatedTotal;
+  if (leftOver > 0n) {
+    giveLargestRemainders(shares, remainders, leftOver);
+  }
 
-  // Distribute leftover to those with largest remainder
-  // Sort by remainder desc
-  results.sort((a, b) => {
-    if (b.remainder > a.remainder) return 1;
-    if (b.remainder < a.remainder) return -1;
+  return shares;
+}
+
+function giveLargestRemainders(
+  shares: bigint[],
+  remainders: bigint[],
+  leftOver: bigint,
+): void {
+  const order = shares.map((_, index) => index);
+  order.sort((a, b) => {
+    if (remainders[b] > remainders[a]) return 1;
+    if (remainders[b] < remainders[a]) return -1;
     return 0;
   });
 
-  for (let i = 0; i < Number(leftOver); i++) {
-    results[i].share += 1n;
+  const count = Number(leftOver);
+  for (let i = 0; i < count; i++) {
+    shares[order[i]] += 1n;
   }
-
-  // Sort back by index
-  results.sort((a, b) => a.index - b.index);
-
-  return results.map((r) => r.share);
 }

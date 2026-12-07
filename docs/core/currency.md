@@ -15,6 +15,8 @@ Monetra provides comprehensive support for ISO 4217 currencies, cryptocurrencies
   - [Built-in Tokens](#builtin-tokens)
 - [Currency Conversion](#conversion)
   - [Converter](#converter)
+  - [Cross rates](#cross-rate)
+  - [convertWithFees()](#convertwithfees)
 - [Multi-Currency Portfolios](#portfolio)
   - [MoneyBag](#moneybag)
 
@@ -435,7 +437,7 @@ class Converter {
 **Constructor Parameters:**
 
 - `base` - Base currency code (e.g., `"USD"`)
-- `rates` - Exchange rates relative to base (e.g., `{ "EUR": 0.85 }` means 1 USD = 0.85 EUR)
+- `rates` - Exchange rates relative to base (e.g., `{ "EUR": 0.85 }` means 1 USD = 0.85 EUR). Each rate used in a conversion must be a finite number greater than zero. `convert` rejects `0` and negative rates. A rate is stored as a rational at 12 decimal places, then applied to minor units with `HALF_EVEN`.
 
 **Examples:**
 
@@ -612,6 +614,181 @@ app.get("/api/convert", async (req, res) => {
     res.status(400).json({ error: error.message });
   }
 });
+```
+
+</details>
+
+### Cross rates {#cross-rate}
+
+`crossRate` derives a pair that is not quoted directly. Both legs are rates against one common currency, and either leg may be inverted (`USD/EUR` instead of `EUR/USD`).
+
+`A/C = (A/B) / (C/B)`, which is the same as `A/C = (A/B) × (B/C)` when the second leg is quoted the other way.
+
+```typescript
+import { crossRate, arbitrageWarning, EUR, GBP, USD } from "monetra";
+
+// EUR/USD = 1.0852, GBP/USD = 1.2714 → EUR/GBP ≈ 0.8535
+const eurGbp = crossRate(
+  EUR,
+  GBP,
+  { base: EUR, quote: USD, rate: 1.0852 },
+  { base: GBP, quote: USD, rate: 1.2714 },
+);
+
+// Same result when both quotes are held as dollars per unit (Converter orientation)
+const fromInverted = crossRate(
+  EUR,
+  GBP,
+  { base: USD, quote: EUR, rate: 1 / 1.0852 },
+  { base: USD, quote: GBP, rate: 1 / 1.2714 },
+);
+
+// When both legs already use the same orientation, the two rates are enough:
+crossRate(1.0852, 1.2714); // EUR/GBP from EUR/USD and GBP/USD
+
+// Optional: warn when a direct EUR/GBP quote disagrees with the cross
+const warning = arbitrageWarning(
+  EUR,
+  GBP,
+  { base: EUR, quote: USD, rate: 1.0852 },
+  { base: GBP, quote: USD, rate: 1.2714 },
+  { base: EUR, quote: GBP, rate: 0.86 },
+);
+```
+
+`arbitrageWarning` returns `{ implied, direct, deviation }` when the relative gap exceeds the tolerance (default `0.0001`, one basis point of the direct quote). It returns `undefined` when the quotes agree. The direct quote may be inverted.
+
+---
+
+### convertWithFees() {#convertwithfees}
+
+Converts an amount at a mid-market rate and returns what is actually received after a percentage fee, a flat fee, and a bid-ask spread.
+
+```typescript
+function convertWithFees(options: ConversionOptions): ConversionResult;
+```
+
+`grossAmount`, `fees`, and `netAmount` are all in the **target** currency, and `grossAmount - fees = netAmount`.
+
+#### Rate
+
+`rate` is the mid-market price in target major units per 1 source major unit. `0.92` means 1 USD = 0.92 EUR when `amount` is USD and `to` is EUR.
+
+`to` is the target currency code or `Currency` object. It is required because the rate is only a number.
+
+#### Percentage fee
+
+`feePercent` is a decimal fraction, not a whole-number percent. `0.03` means 3 percent. It is applied to the converted principal: after a source-currency flat fee, and before a target-currency flat fee.
+
+#### Flat fee: source currency or target currency
+
+`flatFee` is a `Money` value. **Its currency decides when it is deducted.**
+
+| `flatFee` currency | When it is deducted |
+| --- | --- |
+| Source (`amount.currency`) | **Before** conversion. The fee is removed from the source amount, and only the remainder is exchanged. In `fees` it appears at the quoted rate. |
+| Target (`to`) | **After** conversion, and after the percentage fee. |
+| Any other currency | Throws `InvalidArgumentError`. |
+
+#### Spread: half-spread on the mid rate
+
+`spread` is the **full** bid-ask width in the same units as `rate` (ask minus bid). It is not subtracted in full. It is applied as a **half-spread** on the mid rate:
+
+| `side` | Quoted rate |
+| --- | --- |
+| `"sell"` (default) | `rate - spread / 2`. You are selling the source currency and receive less than the mid rate. |
+| `"buy"` | `rate + spread / 2`. You are buying the source currency and the quoted rate is above mid. |
+
+`grossAmount` is the original amount converted at the **mid** rate, before the spread and before fees. The half-spread is therefore part of `fees` (`grossAmount - netAmount`), not a second deduction. On the buy side that spread component is negative, because the quoted rate is above mid, and `fees` can be negative when the spread outweighs the other charges.
+
+With no flat fee, the algebraic effective rate is `quotedRate × (1 - feePercent)`. `effectiveRate` is the realized rate, `netAmount / amount` in major units, after `HALF_EVEN` rounding to minor units (the same rounding `Converter` uses). A flat fee pulls `effectiveRate` below that product because the fixed charge is spread across the amount.
+
+The quoted rate is taken to 12 decimal places before minor-unit rounding, so binary residue in the rate does not leak into cents.
+
+#### Formulas
+
+```
+quotedRate = side === "buy" ? rate + spread / 2 : rate - spread / 2
+principal  = flat fee is in the source currency ? amount - flatFee : amount
+converted  = principal × quotedRate
+net        = converted × (1 - feePercent) - targetFlatFee
+gross      = amount × rate
+fees       = gross - net
+effectiveRate = net / amount
+```
+
+#### Examples
+
+<details open>
+<summary><strong>Remittance</strong></summary>
+
+```typescript
+import { money, convertWithFees } from "monetra";
+
+// Send $1,000. The $10 fee is in USD, so it is deducted before conversion.
+// 990 × 0.90 = €891.00, then a 2% fee = €17.82, so the recipient gets €873.18.
+// fees = €9.00 (the $10 at 0.90) + €17.82 = €26.82.
+const transfer = convertWithFees({
+  amount: money("1000.00", "USD"),
+  to: "EUR",
+  rate: 0.9,
+  feePercent: 0.02, // 2%, not 2
+  flatFee: money("10.00", "USD"),
+});
+
+transfer.grossAmount.format({ locale: "en-US" }); // "€900.00"
+transfer.fees.format({ locale: "en-US" }); // "€26.82"
+transfer.netAmount.format({ locale: "en-US" }); // "€873.18"
+transfer.effectiveRate; // 0.87318
+
+// A flat fee in the target currency is deducted after conversion.
+// 1000 × 0.90 = €900, 2% = €18, then €5, so the recipient gets €877.
+const payoutFee = convertWithFees({
+  amount: money("1000.00", "USD"),
+  to: "EUR",
+  rate: 0.9,
+  feePercent: 0.02,
+  flatFee: money("5.00", "EUR"),
+});
+
+payoutFee.netAmount.format({ locale: "en-US" }); // "€877.00"
+```
+
+</details>
+
+<details>
+<summary><strong>FX quote</strong></summary>
+
+```typescript
+import { money, convertWithFees } from "monetra";
+
+// Sell €10,000. Mid is 1.25 USD per EUR. The full spread is 0.02 (200 pips).
+// Half-spread = 0.01, so the sell quote is 1.24, not 1.23.
+// Cost versus mid = €10,000 × 0.01 = $100.
+const sold = convertWithFees({
+  amount: money("10000.00", "EUR"),
+  to: "USD",
+  rate: 1.25,
+  spread: 0.02,
+  side: "sell", // default
+});
+
+sold.grossAmount.format({ locale: "en-US" }); // "$12,500.00"
+sold.fees.format({ locale: "en-US" }); // "$100.00"
+sold.netAmount.format({ locale: "en-US" }); // "$12,400.00"
+sold.effectiveRate; // 1.24
+
+// Buying the source currency uses mid + half the spread (1.26).
+// Proceeds are above the mid conversion, so fees are -$100.00.
+const bought = convertWithFees({
+  amount: money("10000.00", "EUR"),
+  to: "USD",
+  rate: 1.25,
+  spread: 0.02,
+  side: "buy",
+});
+
+bought.effectiveRate; // 1.26
 ```
 
 </details>

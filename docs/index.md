@@ -22,6 +22,7 @@ The application layer that processes value. It implements standard financial for
 - **[Financial Math](logic/financial.md)**: Loan Amortization, NPV, IRR, PMT.
 - **Interest Engine**: Compound vs Simple interest, Day Counting conventions.
 - **Depreciation**: Asset lifecycle tracking.
+- **Options**: Long call and put payoff, profit, and break-even.
 
 ### [Layer 3: Audit (Compliance)](audit/ledger.md)
 The persistence layer that ensures accountability.
@@ -93,7 +94,7 @@ Handle cryptocurrencies (ETH, BTC, USDC) with up to 18 decimal places. Define cu
 
 ### Financial Mathematics
 
-Compound interest, loan amortization, NPV, IRR, and other financial calculations.
+Compound interest, loan amortization, NPV, IRR, option payoff, and other financial calculations.
 
 ### Zero Dependencies
 

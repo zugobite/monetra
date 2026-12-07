@@ -50,4 +50,37 @@ describe("Financial - Compound Interest", () => {
 
     expect(pv.format()).toBe("$1,000.00");
   });
+
+  it("does not return money when compounding per year is zero", () => {
+    const amount = Money.fromMajor("1000.00", USD);
+    const options = { rate: 0.05, years: 1, compoundingPerYear: 0 };
+    const outcome = (label: string, run: () => Money) => {
+      try {
+        const money = run();
+        return `${label} returned ${money.toDecimalString()}`;
+      } catch (error) {
+        const thrown = error as Error;
+        return `${label} threw ${thrown.name}: ${thrown.message}`;
+      }
+    };
+
+    expect([
+      outcome("futureValue", () => futureValue(amount, options)),
+      outcome("presentValue", () => presentValue(amount, options)),
+    ]).toEqual([
+      expect.stringMatching(/threw/),
+      expect.stringMatching(/threw/),
+    ]);
+  });
+
+  it("does not turn a non-finite compound multiplier into money", () => {
+    const amount = Money.fromMajor("1.00", USD);
+    expect(() =>
+      futureValue(amount, {
+        rate: 1,
+        years: 10000,
+        compoundingPerYear: 1,
+      }),
+    ).toThrow();
+  });
 });

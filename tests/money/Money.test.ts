@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Money, RoundingMode, USD, ZAR, JPY, EUR } from "../../src";
+import { RoundingRequiredError } from "../../src/errors";
+import { multiply as multiplyMinor, divide as divideMinor } from "../../src/money/arithmetic";
 
 describe("Money", () => {
   const originalNodeEnv = process.env.NODE_ENV;
@@ -186,5 +188,45 @@ describe("Money", () => {
   it("should throw error for invalid number format in multiplier", () => {
     const m = Money.fromMajor("10.00", USD);
     expect(() => m.multiply("10.5.5")).toThrow("Invalid number format");
+  });
+
+  it("throws RoundingRequiredError for a fractional multiply or divide without a mode", () => {
+    // 1.00 * 0.333 is 0.333 minor units, and 10.00 / 3 is not an integer minor unit.
+    // 1.5 of 10.00 lands on a minor unit, so it is not this case.
+    const cents = Money.fromMajor("1.00", USD);
+    const dollars = Money.fromMajor("10.00", USD);
+    expect(() => cents.multiply("0.333")).toThrow(RoundingRequiredError);
+    expect(() => dollars.divide("3")).toThrow(RoundingRequiredError);
+    expect(() => multiplyMinor(cents.minor, "0.333")).toThrow(RoundingRequiredError);
+    expect(() => divideMinor(dollars.minor, "3")).toThrow(RoundingRequiredError);
+  });
+
+  it("percentages use HALF_EVEN when the caller omits a mode", () => {
+    // 5 minor * 50% = 2.5. HALF_EVEN keeps the even quotient 2. HALF_UP would be 3.
+    expect(Money.fromMinor(5n, USD).percentage(50).minor).toBe(2n);
+    expect(Money.fromMinor(-5n, USD).percentage(50).minor).toBe(-2n);
+  });
+
+  it("keeps minor units above 2^53 exact through arithmetic and decimal text", () => {
+    const minor = 2n ** 53n + 3n;
+    const money = Money.fromMinor(minor, USD);
+    expect(money.minor).toBe(minor);
+    expect(money.add(1n).minor).toBe(minor + 1n);
+    expect(money.subtract(2n).minor).toBe(minor - 2n);
+    expect(money.multiply("4").minor).toBe(minor * 4n);
+    const text = money.toDecimalString();
+    expect(Money.fromMajor(text, USD).minor).toBe(minor);
+  });
+
+  it("does not let a reviver payload add a property to Object.prototype", () => {
+    const before = Object.getOwnPropertyNames(Object.prototype);
+    const revived = JSON.parse(
+      '{"amount":"10","currency":"USD","precision":2,"__proto__":{"polluted":true}}',
+      Money.reviver,
+    );
+    expect(revived).toBeInstanceOf(Money);
+    expect((revived as Money).minor).toBe(10n);
+    expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+    expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(before);
   });
 });

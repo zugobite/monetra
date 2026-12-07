@@ -96,4 +96,17 @@ describe("Rounding Comprehensive Logic", () => {
       expect(divideWithRounding(-29n, 10n, RoundingMode.TRUNCATE)).toBe(-2n);
     });
   });
+
+  describe("comment examples on tenth units", () => {
+    it("rounds 2.5 and 3.5 the way each mode documents", () => {
+      expect(divideWithRounding(25n, 10n, RoundingMode.HALF_UP)).toBe(3n);
+      expect(divideWithRounding(-25n, 10n, RoundingMode.HALF_UP)).toBe(-3n);
+      expect(divideWithRounding(25n, 10n, RoundingMode.HALF_DOWN)).toBe(2n);
+      expect(divideWithRounding(-25n, 10n, RoundingMode.HALF_DOWN)).toBe(-2n);
+      expect(divideWithRounding(25n, 10n, RoundingMode.HALF_EVEN)).toBe(2n);
+      expect(divideWithRounding(-25n, 10n, RoundingMode.HALF_EVEN)).toBe(-2n);
+      expect(divideWithRounding(35n, 10n, RoundingMode.HALF_EVEN)).toBe(4n);
+      expect(divideWithRounding(-35n, 10n, RoundingMode.HALF_EVEN)).toBe(-4n);
+    });
+  });
 });

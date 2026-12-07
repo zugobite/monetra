@@ -42,6 +42,13 @@ This document contains **medium-level** financial formulas that require more sop
 - **Function**: `loan(options)` → Returns schedule array
 - **Complexity**: Iterative calculations with changing balances
 
+#### Remaining Loan Balance
+
+- **Function**: `remainingBalance(options)`
+- **Formula**: Unrounded balance is `P × [(1 + r)^n - (1 + r)^p] / [(1 + r)^n - 1]`. The implementation follows `loan()` instead, because that schedule rounds the level payment and each period's interest.
+- **Use**: Payoff quotes and refinance analysis without treating the closed form as the booked balance
+- **Implementation**: Same per-period rounding as `loan()`, returned after `paymentsMade` payments
+
 ---
 
 ## 🔮 To Implement
@@ -86,6 +93,7 @@ This document contains **medium-level** financial formulas that require more sop
 - **Formula**: Time until `Σ [CFt / (1 + r)^t] = Initial Investment`
 - **Complexity**: Iterative discounting until threshold
 - **Use**: Payback period considering time value of money
+- **Note**: Undiscounted payback is `paybackPeriod` / `paybackPeriodUneven`. Those functions ignore cash flows after recovery and do not discount.
 
 #### 12. Profitability Index (PI)
 
@@ -98,6 +106,7 @@ This document contains **medium-level** financial formulas that require more sop
 - **Formula**: `Annualized Return = (1 + HPR)^(1/years) - 1`
 - **Complexity**: Fractional exponents for time normalization
 - **Use**: Standardize returns across different time periods
+- **Note**: `holdingPeriodReturn()` already returns the unannualized holding period return. This formula would convert that decimal into a yearly rate.
 
 ### Loan Calculations
 
@@ -276,10 +285,14 @@ This document contains **medium-level** financial formulas that require more sop
 
 #### 40. Option Payoffs
 
+- **Functions**: `optionPayoff`, `optionProfit`, `optionBreakeven`
 - **Call Payoff**: `max(S - K, 0)`
 - **Put Payoff**: `max(K - S, 0)`
+- **Profit**: `Payoff - Premium`
+- **Break-even**: `K + Premium` for calls, `K - Premium` for puts
 - **Complexity**: Conditional logic, max functions
 - **Use**: Options valuation foundations
+- **Status**: Implemented
 
 #### 41. Put-Call Parity
 

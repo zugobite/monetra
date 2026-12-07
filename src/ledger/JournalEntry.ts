@@ -62,6 +62,11 @@ export interface JournalEntry {
   readonly hash: string;
   /** Previous entry hash for chain verification */
   readonly previousHash: string | null;
+  /**
+   * Preimage format for `hash`. Absent on snapshots written before the
+   * canonical field string. Those entries still verify with the JSON preimage.
+   */
+  readonly hashVersion?: number;
   /** Whether this entry has been posted */
   readonly isPosted: boolean;
   /** Whether this entry has been voided */
