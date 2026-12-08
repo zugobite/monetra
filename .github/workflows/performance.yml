@@ -7,6 +7,10 @@ on:
       - "src/**"
       - "benchmarks/**"
 
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   benchmark:
     name: Performance Check
@@ -14,15 +18,15 @@ jobs:
 
     steps:
       - name: Checkout PR
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 20.x
           cache: "pnpm"
@@ -66,7 +70,7 @@ jobs:
           echo "💡 **Note**: Significant performance changes (>20% regression) should be investigated." >> $GITHUB_STEP_SUMMARY
 
       - name: Upload benchmark results
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: benchmark-results
           path: |

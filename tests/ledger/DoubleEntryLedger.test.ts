@@ -907,4 +907,101 @@ describe("DoubleEntryLedger", () => {
       expect(inactiveAccounts[0].id).toBe("inactive");
     });
   });
+
+  describe("snapshot integrity", () => {
+    beforeEach(() => {
+      ledger.createAccount({ id: "cash", name: "Cash", type: "asset", currency: USD });
+      ledger.createAccount({ id: "revenue", name: "Revenue", type: "revenue", currency: USD });
+      ledger.post({
+        lines: [
+          { accountId: "cash", amount: Money.fromMajor("100.00", USD), type: "debit" },
+          { accountId: "revenue", amount: Money.fromMajor("100.00", USD), type: "credit" },
+        ],
+        metadata: { description: "Sale" },
+      });
+    });
+
+    it("rejects a snapshot whose account amount was flipped", () => {
+      const snapshot = ledger.snapshot();
+      const tampered = {
+        ...snapshot,
+        accounts: snapshot.accounts.map((account) =>
+          account.id === "cash"
+            ? {
+                ...account,
+                debits: JSON.stringify({ amount: "1", currency: "USD" }),
+              }
+            : account,
+        ),
+      };
+
+      let outcome = "threw";
+      try {
+        const restored = DoubleEntryLedger.fromSnapshot(tampered);
+        outcome = `returned cash ${restored.getAccount("cash")?.getBalance().toDecimalString()} verified ${restored.verify()}`;
+      } catch (error) {
+        outcome = `threw ${(error as Error).name}: ${(error as Error).message}`;
+      }
+      expect(outcome).toMatch(/^threw /);
+    });
+
+    it("rejects a snapshot whose journal amount was flipped", () => {
+      const snapshot = ledger.snapshot();
+      const entry = snapshot.journalEntries[0];
+      const tampered = {
+        ...snapshot,
+        journalEntries: [
+          {
+            ...entry,
+            lines: entry.lines.map((line, index) =>
+              index === 0
+                ? { ...line, amount: Money.fromMajor("1.00", USD) }
+                : line,
+            ),
+          },
+        ],
+      };
+
+      let outcome = "threw";
+      try {
+        const restored = DoubleEntryLedger.fromSnapshot(tampered);
+        outcome = `returned cash ${restored.getAccount("cash")?.getBalance().toDecimalString()} verified ${restored.verify()}`;
+      } catch (error) {
+        outcome = `threw ${(error as Error).name}: ${(error as Error).message}`;
+      }
+      expect(outcome).toMatch(/^threw /);
+    });
+
+    it("restores when only the checksum changes and the entries were not", () => {
+      const snapshot = ledger.snapshot();
+      const restored = DoubleEntryLedger.fromSnapshot({
+        ...snapshot,
+        checksum: "not-the-checksum",
+      });
+
+      expect(restored.getAccount("cash")?.getBalance().toDecimalString()).toBe("100.00");
+      expect(restored.verify()).toBe(true);
+    });
+
+    it("does not let a __proto__ key in a balance payload reach Object.prototype", () => {
+      const before = Object.getOwnPropertyNames(Object.prototype);
+      const snapshot = ledger.snapshot();
+      const tampered = {
+        ...snapshot,
+        accounts: snapshot.accounts.map((account) =>
+          account.id === "cash"
+            ? {
+                ...account,
+                debits:
+                  '{"amount":"10000","currency":"USD","__proto__":{"polluted":true}}',
+              }
+            : account,
+        ),
+      };
+
+      DoubleEntryLedger.fromSnapshot(tampered);
+      expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+      expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(before);
+    });
+  });
 });

@@ -28,7 +28,7 @@ The foundation that handles monetary values using integer arithmetic (BigInt). I
 ### Financial Mathematics Module
 Pre-built financial calculations that work seamlessly with Money objects. All formulas are precision-tested and follow standard financial conventions.
 
-**Key exports:** `futureValue()`, `presentValue()`, `pmt()`, `loan()`, `npv()`, `irr()`, depreciation functions
+**Key exports:** `futureValue()`, `presentValue()`, `pmt()`, `loan()`, `npv()`, `irr()`, `expectedReturn()`, `paybackPeriod()`, `paybackPeriodUneven()`, `remainingBalance()`, depreciation functions
 
 ### Ledger Module
 Transaction tracking system with append-only design and cryptographic verification. Supports double-entry bookkeeping and async operations.
@@ -43,7 +43,7 @@ Locale-aware formatting and parsing with customizable templates.
 ### Converter Module
 Multi-currency operations with exchange rate management.
 
-**Key exports:** `Converter`, `MoneyBag`
+**Key exports:** `Converter`, `crossRate`, `MoneyBag`
 
 Each module can be imported from the main package or via subpath exports for optimal tree-shaking:
 
