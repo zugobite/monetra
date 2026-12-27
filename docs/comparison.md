@@ -19,7 +19,7 @@ This document provides a technical comparison between Monetra and other JavaScri
 
 | Library/Framework | Version | Size (minified) | TypeScript      | Decimal Approach               | Scope        |
 | ----------------- | ------- | --------------- | --------------- | ------------------------------ | ------------ |
-| **Monetra**       | 2.x     | ~15 KB          | Native          | Integer (BigInt)               | **Framework** |
+| **Monetra**       | 3.x     | ~85 KB          | Native          | Integer (BigInt)               | **Framework** |
 | Dinero.js         | 2.x     | ~12 KB          | Native          | Integer (BigInt)               | Library      |
 | currency.js       | 2.x     | ~3 KB           | Types available | Floating-point with correction | Library      |
 | big.js            | 6.x     | ~8 KB           | Types available | Arbitrary precision decimal    | Library      |
