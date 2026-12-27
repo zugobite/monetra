@@ -232,12 +232,13 @@ function calculatePortfolioValue(
 ### Avoid: Using Floating Point
 
 ```typescript
+import { money } from "monetra";
+
 // BAD: Floating point arithmetic
-const price = 0.1 + 0.2; // 0.30000000000000004
-const total = price * 100; // 30.000000000000004
+const floatPrice = 0.1 + 0.2; // 0.30000000000000004
+const floatTotal = floatPrice * 100; // 30.000000000000004
 
 // GOOD: Use Money objects
-import { money, RoundingMode } from "monetra";
 
 const price = money("0.10", "USD").add("0.20");
 const total = price.multiply(100);
@@ -286,13 +287,13 @@ const usd = money("100.00", "USD");
 const eur = money("92.00", "EUR");
 
 // BAD: Will throw CurrencyMismatchError
-// if (usd.gt(eur)) { ... }
+// if (usd.greaterThan(eur)) { ... }
 
 // GOOD: Convert first
 const converter = new Converter("USD", { EUR: 0.92 });
 const eurInUsd = converter.convert(eur, "USD");
 
-if (usd.gt(eurInUsd)) {
+if (usd.greaterThan(eurInUsd)) {
   console.log("USD amount is greater");
 }
 ```
@@ -494,27 +495,26 @@ describe("Ledger", () => {
   let ledger: Ledger;
 
   beforeEach(() => {
-    ledger = new Ledger({ currency: "USD" });
+    ledger = new Ledger("USD");
   });
 
-  it("should track account balances", () => {
-    ledger.credit("savings", money("1000", "USD"), "Initial deposit");
-    ledger.debit("savings", money("250", "USD"), "Withdrawal");
+  it("should track the running balance", () => {
+    ledger.record(money("1000", "USD"), { type: "deposit" });
+    ledger.record(money("-250", "USD"), { type: "withdrawal" });
 
-    const balance = ledger.getBalance("savings");
-    expect(balance.format()).toBe("$750.00");
+    expect(ledger.getBalance().format()).toBe("$750.00");
   });
 
-  it("should maintain balanced books", () => {
-    ledger.credit("revenue", money("500", "USD"), "Sale");
-    ledger.debit("expenses", money("200", "USD"), "Cost");
+  it("should keep the full history", () => {
+    ledger.record(money("500", "USD"), { type: "sale" });
+    ledger.record(money("-200", "USD"), { type: "cost" });
 
-    const totalBalance = ledger.getTotalBalance();
-    expect(totalBalance.format()).toBe("$300.00");
+    expect(ledger.getHistory()).toHaveLength(2);
+    expect(ledger.query({ type: "cost" })).toHaveLength(1);
   });
 
   it("should verify integrity", () => {
-    ledger.credit("account", money("100", "USD"), "Test");
+    ledger.record(money("100", "USD"), { type: "deposit" });
 
     expect(ledger.verify()).toBe(true);
   });
@@ -602,7 +602,7 @@ function isExpensiveOptimized(price: Money): boolean {
 // Or use comparison methods
 function isExpensiveSemantic(price: Money): boolean {
   const threshold = money("100.00", "USD");
-  return price.gte(threshold);
+  return price.greaterThanOrEqual(threshold);
 }
 ```
 

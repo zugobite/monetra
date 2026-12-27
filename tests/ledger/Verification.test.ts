@@ -122,20 +122,16 @@ describe("Ledger Verification", () => {
     }
   });
 
-  it("should throw a helpful error when no crypto is available", async () => {
+  it("should hash synchronously when neither Node crypto nor SubtleCrypto exists", async () => {
     vi.resetModules();
+    const v = await import("../../src/ledger/verification");
+    const expected = v.generateHashSync({ a: 1 });
 
     (globalThis as any).__MONETRA_DISABLE_NODE_CRYPTO__ = true;
     vi.stubGlobal("crypto", undefined);
 
-    try {
-      const v = await import("../../src/ledger/verification");
-      expect(() => v.generateHashSync({ a: 1 })).toThrow(
-        /No cryptographic hash function available[\s\S]*Ensure you are running in Node\.js or a browser with SubtleCrypto support\./
-      );
-    } finally {
-      delete (globalThis as any).__MONETRA_DISABLE_NODE_CRYPTO__;
-    }
+    expect(v.generateHashSync({ a: 1 })).toBe(expected);
+    expect(v.generateHash({ a: 1 })).toBe(expected);
   });
 
   it("verifyChainSync should detect tampering (hash mismatch)", async () => {

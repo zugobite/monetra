@@ -633,6 +633,6 @@ describe("remainingBalance", () => {
         annualRate: 0,
         periods: 0,
       }),
-    ).toThrow(/Division by zero/);
+    ).toThrow(/Periods must be a positive integer/);
   });
 });

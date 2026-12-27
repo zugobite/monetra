@@ -36,6 +36,16 @@ export interface FormatOptions {
 }
 
 /**
+ * Writes ASCII digits with the digits the locale uses for the integer part, so
+ * an Arabic or Bengali amount does not switch scripts at the decimal point.
+ */
+function localizeDigits(digits: string, locale: string): string {
+  const formatter = new Intl.NumberFormat(locale, { useGrouping: false });
+  if (formatter.format(0) === "0") return digits;
+  return digits.replace(/\d/g, (digit) => formatter.format(Number(digit)));
+}
+
+/**
  * Formats a Money object into a string representation.
  *
  * Uses `Intl.NumberFormat` for locale-aware formatting of numbers and currency symbols.
@@ -60,7 +70,10 @@ export function format(money: Money, options?: FormatOptions): string {
   const fractionalPart = absMinor % divisor;
 
   // Pad fractional
-  const fractionalStr = fractionalPart.toString().padStart(decimals, "0");
+  const fractionalStr = localizeDigits(
+    fractionalPart.toString().padStart(decimals, "0"),
+    locale,
+  );
 
   // Get separators
   // We use a dummy format to extract the decimal separator for the locale

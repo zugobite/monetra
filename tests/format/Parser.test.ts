@@ -155,16 +155,16 @@ describe("Parser", () => {
     });
 
     const fewKbDigits = `1${"0".repeat(4_000)}`;
-    const fewKbGroups = `${"1,".repeat(2_000)}0.00`;
+    const fewKbGroups = `1,${"111,".repeat(2_000)}000.00`;
     const fewKbMs = elapsed(() => {
       expect(parseToMinor(fewKbDigits, USD)).toBe(BigInt(`${fewKbDigits}00`));
       expect(parseLocaleString(fewKbGroups, { locale: "en-US" })).toBe(
-        `${"1".repeat(2_000)}0.00`,
+        `1${"111".repeat(2_000)}000.00`,
       );
     });
 
     const millionDigits = `1${"0".repeat(1_000_000)}`;
-    const millionGroups = `${"1,".repeat(500_000)}0.00`;
+    const millionGroups = `1,${"111,".repeat(500_000)}000.00`;
     const millionMs = elapsed(() => {
       expect(parseToMinor(millionDigits, JPY)).toBe(BigInt(millionDigits));
       parseLocaleString(millionGroups, { locale: "en-US" });

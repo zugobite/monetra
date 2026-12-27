@@ -190,7 +190,7 @@ export function useMoneyFormatter(options: UseMoneyFormatterOptions = {}) {
     return m.format({
       locale,
       symbol: display !== "none",
-      code: display === "code",
+      display: display === "code" ? "code" : "symbol",
     });
   }
 
@@ -208,10 +208,11 @@ export function useMoneyFormatter(options: UseMoneyFormatterOptions = {}) {
 ```typescript
 // composables/useLedger.ts
 import { ref, computed, shallowRef } from "vue";
-import { Ledger, money, Money, MonetraError } from "monetra";
+import { Money, MonetraError } from "monetra";
+import { WalletLedger } from "../walletLedger"; // see wallet-ledger.md
 
 export function useLedger(currency: string = "USD") {
-  const ledger = shallowRef(new Ledger({ currency }));
+  const ledger = shallowRef(new WalletLedger(currency));
   const version = ref(0);
   const error = ref<string | null>(null);
 
@@ -633,7 +634,8 @@ const selected = computed({
 ```typescript
 // stores/wallet.ts
 import { defineStore } from "pinia";
-import { money, Money, Ledger, MonetraError } from "monetra";
+import { money, Money, MonetraError } from "monetra";
+import { WalletLedger } from "../walletLedger"; // see wallet-ledger.md
 
 interface SerializedMoney {
   minor: string;
@@ -663,7 +665,7 @@ function deserialize(s: SerializedMoney): Money {
 
 export const useWalletStore = defineStore("wallet", {
   state: () => ({
-    ledger: new Ledger({ currency: "USD" }),
+    ledger: new WalletLedger("USD"),
     transactions: [] as Transaction[],
     error: null as string | null,
   }),
@@ -758,7 +760,7 @@ export const useWalletStore = defineStore("wallet", {
     afterRestore: (ctx) => {
       // Reconstruct ledger from transactions
       const store = ctx.store;
-      store.ledger = new Ledger({ currency: "USD" });
+      store.ledger = new WalletLedger("USD");
 
       for (const tx of store.transactions) {
         const amount = deserialize(tx.amount);

@@ -1,3 +1,18 @@
+import { InvalidArgumentError } from "../errors/InvalidArgumentError";
+import { scaleMinor, toRational } from "../money/decimal";
+import { RoundingMode } from "../rounding/strategies";
+
+/**
+ * Reads the number at the start of a string, ignoring a suffix such as "%".
+ */
+function leadingNumber(value: number | string): number {
+  const parsed = typeof value === "string" ? parseFloat(value) : value;
+  if (!Number.isFinite(parsed)) {
+    throw new InvalidArgumentError(`"${value}" is not a valid rate`);
+  }
+  return parsed;
+}
+
 /**
  * Represents an interest rate or percentage rate with explicit handling
  * to avoid confusion between percentage and decimal forms.
@@ -34,13 +49,18 @@ export class Rate {
    *
    * @param percent - The percentage value.
    * @returns A new Rate instance.
+   * @throws {InvalidArgumentError} If the value is not a finite number.
    * @example
    * const rate = Rate.percent(5.5); // 5.5%
    */
   static percent(percent: number | string): Rate {
-    const decimal = typeof percent === "string" ? parseFloat(percent) : percent;
-    const scaled = BigInt(Math.round((decimal / 100) * Number(Rate.SCALE)));
-    return new Rate(scaled);
+    return new Rate(
+      scaleMinor(
+        Rate.SCALE / 100n,
+        toRational(leadingNumber(percent)),
+        RoundingMode.HALF_EVEN,
+      ),
+    );
   }
 
   /**
@@ -48,13 +68,18 @@ export class Rate {
    *
    * @param decimal - The decimal value.
    * @returns A new Rate instance.
+   * @throws {InvalidArgumentError} If the value is not a finite number.
    * @example
    * const rate = Rate.decimal(0.055); // 5.5%
    */
   static decimal(decimal: number | string): Rate {
-    const value = typeof decimal === "string" ? parseFloat(decimal) : decimal;
-    const scaled = BigInt(Math.round(value * Number(Rate.SCALE)));
-    return new Rate(scaled);
+    return new Rate(
+      scaleMinor(
+        Rate.SCALE,
+        toRational(leadingNumber(decimal)),
+        RoundingMode.HALF_EVEN,
+      ),
+    );
   }
 
   /**
@@ -72,7 +97,8 @@ export class Rate {
    * @returns The percentage value as a number.
    */
   toPercent(): number {
-    return (Number(this.decimalValue) / Number(Rate.SCALE)) * 100;
+    // One division. Dividing and then multiplying by 100 turns 7 into 7.000000000000001.
+    return Number(this.decimalValue) / Number(Rate.SCALE / 100n);
   }
 
   /**

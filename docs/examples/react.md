@@ -185,7 +185,7 @@ export function useMoneyFormatter(options: UseMoneyFormatterOptions = {}) {
       return m.format({
         locale,
         symbol: display !== "none",
-        code: display === "code",
+        display: display === "code" ? "code" : "symbol",
       });
     };
   }, [display, locale, compact]);
@@ -197,10 +197,11 @@ export function useMoneyFormatter(options: UseMoneyFormatterOptions = {}) {
 ```tsx
 // hooks/useLedger.ts
 import { useState, useCallback, useMemo } from "react";
-import { Ledger, money, Money, MonetraError } from "monetra";
+import { Money, MonetraError } from "monetra";
+import { WalletLedger, type WalletTransaction } from "../walletLedger"; // see wallet-ledger.md
 
 interface UseLedgerReturn {
-  ledger: Ledger;
+  ledger: WalletLedger;
   balances: Map<string, Money>;
   credit: (account: string, amount: Money, description: string) => string;
   debit: (account: string, amount: Money, description: string) => string;
@@ -211,12 +212,12 @@ interface UseLedgerReturn {
     description: string
   ) => string;
   getBalance: (account: string) => Money;
-  transactions: ReturnType<Ledger["getTransactions"]>;
+  transactions: WalletTransaction[];
   error: string | null;
 }
 
 export function useLedger(currency: string = "USD"): UseLedgerReturn {
-  const [ledger] = useState(() => new Ledger({ currency }));
+  const [ledger] = useState(() => new WalletLedger(currency));
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
@@ -651,7 +652,7 @@ const moneySlice = createSlice({
       const current = deserialize(state.balance);
       const withdrawal = money(action.payload.amount, current.currency.code);
 
-      if (current.lt(withdrawal)) {
+      if (current.lessThan(withdrawal)) {
         throw new Error("Insufficient funds");
       }
 
@@ -687,21 +688,22 @@ export const selectTransactions = (state: { money: MoneyState }) =>
 // store/useWalletStore.ts
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { money, Money, Ledger } from "monetra";
+import { money, Money, type DoubleEntrySnapshot } from "monetra";
+import { WalletLedger, type WalletTransaction } from "../walletLedger"; // see wallet-ledger.md
 
 interface WalletStore {
-  ledger: Ledger;
+  ledger: WalletLedger;
   deposit: (amount: string, description: string) => void;
   withdraw: (amount: string, description: string) => void;
   transfer: (to: string, amount: string, description: string) => void;
   getBalance: () => Money;
-  getTransactionHistory: () => ReturnType<Ledger["getTransactions"]>;
+  getTransactionHistory: () => WalletTransaction[];
 }
 
 export const useWalletStore = create<WalletStore>()(
   persist(
     (set, get) => {
-      const ledger = new Ledger({ currency: "USD" });
+      const ledger = new WalletLedger("USD");
 
       return {
         ledger,
@@ -731,10 +733,14 @@ export const useWalletStore = create<WalletStore>()(
     },
     {
       name: "wallet-storage",
-      partialize: (state) => ({
-        // Serialize ledger for storage
-        transactions: state.ledger.getTransactions(),
-      }),
+      // Store the ledger as a snapshot, and rebuild it on load
+      partialize: (state) => ({ snapshot: state.ledger.snapshot() }),
+      merge: (persisted, current) => {
+        const saved = persisted as { snapshot?: DoubleEntrySnapshot } | undefined;
+        return saved?.snapshot
+          ? { ...current, ledger: WalletLedger.fromSnapshot(saved.snapshot) }
+          : current;
+      },
     }
   )
 );

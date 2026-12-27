@@ -13,14 +13,75 @@ export interface LocaleParseOptions {
 }
 
 /**
+ * Replaces the locale's digits (Arabic-Indic, Bengali, ...) with 0-9.
+ */
+function asciiDigits(amount: string, locale: string): string {
+  const foreignDigit = /[^\d\P{Nd}]/u;
+  if (!foreignDigit.test(amount)) return amount;
+  const formatter = new Intl.NumberFormat(locale, { useGrouping: false });
+  let result = amount;
+  for (let digit = 0; digit <= 9; digit++) {
+    result = result.split(formatter.format(digit)).join(String(digit));
+  }
+  // Leaving a digit of some other script would drop it from the amount later
+  if (foreignDigit.test(result)) {
+    throw new Error("Invalid characters in amount");
+  }
+  return result;
+}
+
+/** Number of characters after the last digit. */
+function reversedSearch(text: string): number {
+  for (let i = text.length - 1; i >= 0; i--) {
+    if (text[i] >= "0" && text[i] <= "9") return text.length - 1 - i;
+  }
+  return text.length;
+}
+
+/**
+ * Checks the text between the first and the last digit. Anything unexpected in
+ * there would otherwise be dropped, turning "$5 or $9" into 59 and an en-US
+ * "12,34" into 1234.
+ */
+function assertOneAmount(text: string, group: string, decimal: string): void {
+  // People also group with spaces and apostrophes, whatever the locale says
+  const [integer, ...fractions] = text
+    .split(group)
+    .join(" ")
+    .replace(/[\s'\u2019]/g, " ")
+    .split(decimal);
+  if (fractions.length > 1 || fractions.some((part) => !/^\d*$/.test(part))) {
+    throw new Error("Invalid characters in amount");
+  }
+
+  const groups = integer.split(" ");
+  if (groups.some((part) => !/^\d*$/.test(part))) {
+    throw new Error("Invalid characters in amount");
+  }
+  const validGroups =
+    groups.length === 1 ||
+    (groups[0].length <= 3 &&
+      groups[groups.length - 1].length === 3 &&
+      // Indian and similar formats group by two: 12,34,567
+      groups.slice(1).every((part) => part.length === 2 || part.length === 3));
+  if (!validGroups) {
+    throw new Error("Invalid digit grouping in amount");
+  }
+}
+
+/**
  * Parses a locale-formatted string into a normalized decimal string.
  *
  * Handles locale-specific decimal separators (e.g., comma in German "1.234,56")
- * and grouping separators (e.g., period in German "1.234").
+ * and grouping separators (e.g., period in German "1.234"), the locale's own
+ * digits, and negatives written with a minus sign on either side, a Unicode
+ * minus (as Swedish does), or accounting parentheses.
  *
  * @param amount - The locale-formatted amount string (e.g., "1,234.56" or "1.234,56").
  * @param options - The locale options.
  * @returns A normalized decimal string (e.g., "1234.56").
+ * @throws {Error} If the text is not one amount, as in "1e5", "12-34" or "$5 or $9", or if the
+ * digit groups do not fit, as in "12,34" for en-US.
  * @example
  * parseLocaleString("1.234,56", { locale: "de-DE" }); // "1234.56"
  * parseLocaleString("1,234.56", { locale: "en-US" }); // "1234.56"
@@ -55,18 +116,40 @@ export function parseLocaleString(
     );
   }
 
-  // Remove currency symbols and whitespace
-  let normalized = amount.replace(/[^\d.,\-\s]/g, "").trim();
+  let normalized = asciiDigits(amount, options.locale).replace(
+    /[\u2212\uFE63\uFF0D]/g,
+    "-",
+  );
 
-  // Handle negative sign
-  const isNegative = normalized.startsWith("-") || amount.includes("(");
-  normalized = normalized.replace(/[-()]/g, "");
+  // "1e5" or "12-34" is not one amount. Dropping the middle would invent one.
+  if (/\d[eE][+-]?\d/.test(normalized)) {
+    throw new Error("Scientific notation not supported");
+  }
+  if (/\d(?:\p{L}|-)+\d/u.test(normalized)) {
+    throw new Error("Invalid characters in amount");
+  }
 
-  // Remove all grouping separators
+  const first = normalized.search(/\d/);
+  const last = normalized.length - reversedSearch(normalized);
+  const isNegative =
+    normalized.slice(0, first === -1 ? undefined : first).includes("-") ||
+    normalized.slice(last).includes("-") ||
+    normalized.includes("(");
+  assertOneAmount(
+    normalized.slice(first, last),
+    groupSeparator,
+    decimalSeparator,
+  );
+
+  // A dot after a letter belongs to a symbol such as "Rs." or "kr."
+  normalized = normalized.replace(/(\p{L})\./gu, "$1");
+
+  // Separators go first. Some, like the Arabic ones, are neither dot nor comma.
   normalized = normalized.split(groupSeparator).join("");
-
-  // Replace locale decimal separator with standard period
   normalized = normalized.split(decimalSeparator).join(".");
+
+  // Whatever is left besides digits and separators is a symbol or whitespace
+  normalized = normalized.replace(/[^\d.,]/g, "");
 
   return isNegative ? `-${normalized}` : normalized;
 }
@@ -129,6 +212,11 @@ export function parseToMinor(amount: string, currency: Currency): bigint {
 
   const integerPart = parts[0];
   const fractionalPart = parts[1] || "";
+
+  // A minus sign can only come first. BigInt() would accept ".-5" as -5
+  if (!/^-?\d*$/.test(integerPart) || !/^\d*$/.test(fractionalPart)) {
+    throw new Error("Invalid format: misplaced minus sign");
+  }
 
   if (fractionalPart.length > currency.decimals) {
     throw new InvalidPrecisionError(

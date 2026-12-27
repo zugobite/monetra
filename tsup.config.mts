@@ -9,9 +9,14 @@ export default defineConfig({
   ],
   format: ['cjs', 'esm'],
   dts: false,
-  splitting: false,
+  // Every entry point has to share one Money class and one currency registry.
+  // Without splitting, each gets its own copy and values cannot cross between
+  // "monetra" and "monetra/financial".
+  splitting: true,
   sourcemap: false,
   minify: true,
+  // Errors report `constructor.name`, which minifying would turn into "c".
+  keepNames: true,
   treeshake: true,
   clean: true,
 });

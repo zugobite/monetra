@@ -85,18 +85,105 @@ Negative income yields a negative ratio. Zero revenue, equity, or total assets t
 - Zero current liabilities returns `Infinity` (no short-term obligations to cover), including when the numerator is also zero. Currency is validated first
 - Typical healthy ranges, which vary by industry: current > 1.5, quick > 1.0, cash > 0.2 (`HEALTHY_LIQUIDITY_RANGES`)
 
+#### Compliance
+
+See the [compliance guide](docs/guides/compliance.md) for what each feature covers and what it does not.
+
+- **`DoubleEntryLedger.closePeriod()`**, **`reopenPeriod()`**, **`getClosedThrough()`** - Lock a period, and close the fiscal year to retained earnings. Entries dated in a closed period throw `ClosedPeriodError`.
+- **`getIncomeStatement()`**, **`getBalanceSheet()`**, **`getCashFlowStatement()`**, **`getEquityStatement()`** - The four financial statements. The cash flow statement has the direct and the indirect method, and lists investing and financing without cash.
+- **`getClassifiedBalanceSheet()`** - Current and non-current assets and liabilities, and working capital. An account can be partly current.
+- **Posting controls** - Require an author, and approval by someone else, for every entry or from an amount upwards.
+- **`allocateTransactionPrice()`**, **`recognitionSchedule()`** - Revenue recognition under ASC 606 and IFRS 15.
+- **`decliningBalanceDepreciation()`**, **`sumOfYearsDigitsDepreciation()`**, **`unitsOfProductionDepreciation()`**.
+- **`sealLedger()`**, **`openSealedLedger()`**, **`openSealedDoubleEntryLedger()`** - Snapshots signed with HMAC-SHA-256.
+- `DoubleEntryLedger.void()` accepts a date and an author for the reversal.
+
+#### Exports
+
+- `ETH`, `BTC`, `USDC`, `USDT` and `defineToken` are exported from `"monetra"`, as the documentation already said. `"monetra/tokens"` still works.
+- `AccountHistoryEntry`, the type returned by `DoubleEntryLedger.getAccountHistory`.
+
 ### Changed
+
+These calls used to return a wrong or misleading result, and now throw:
+
+- Multiplying or dividing by a string that is not a plain decimal, such as `""` (was `0`) or `"0x10"` (was `16`).
+- Combining amounts with the same currency code but different decimals (`InvalidPrecisionError`), and `defineToken` with decimals that are not a whole number of zero or more.
+- `roi` with an initial value of zero or less (returned `Infinity`), and `irr` with mixed currencies.
+- `DoubleEntryLedger.post` with no lines, a line type other than `debit` or `credit`, a negative amount, or an inactive account.
+- Restoring a snapshot with missing entries, a balance that does not match, or changed void flags.
+- `Money.fromMinor` and `Money.reviver` with anything but a whole number, such as `""` (was `0`) or `"0x10"` (was `16`), and `Money.fromMinor` with a number beyond `Number.MAX_SAFE_INTEGER`. Pass a `BigInt` there.
+- `parseLocaleString` with more than one amount, such as `"$5 or $9"`, or with digit groups that do not fit the locale, such as `"12,34"` for en-US (was `1234`).
+- `registerCurrency` and `defineToken` for an ISO 4217 code with other decimals than the standard, which changed the meaning of every later amount.
+- `account.debit()` and `account.credit()` on an account that belongs to a ledger. They changed the balance without a journal entry. Standalone accounts still work.
+- `DoubleEntryLedger.post` with a `date` that is not a valid `Date`, such as an ISO string. Date filters skipped those entries.
+- A `Map` or `Set` in ledger metadata. The hash did not cover its content.
+
+Other changes:
+
+- `npv` rounds once at the end instead of rounding every cash flow, so results can differ by a minor unit.
+- `loan` with zero periods throws `InvalidArgumentError` instead of an internal error.
+- Hashing is synchronous in every environment. `Ledger.record` and `DoubleEntryLedger` work in browsers and other runtimes without Node.js crypto.
 
 - New ledger and double-entry entries hash a fixed field string instead of `JSON.stringify`. The snapshot checksum is the last entry hash, so snapshot does not hash the history again. Snapshots written earlier omit `hashVersion` and still verify with the JSON preimage.
 - `Money.allocate` uses safe-integer ratios directly and skips the remainder sort when the amount divides evenly.
 - `Money.multiply` and `Money.divide` accept a safe integer without parsing a decimal string.
-- `Converter.convert` applies each exchange rate as a 12-decimal rational with `HALF_EVEN`, instead of multiplying by a binary float.
+- `Converter.convert` applies each exchange rate as an exact fraction, read to 15 significant digits, with `HALF_EVEN`, instead of multiplying by a binary float.
 
 ### Fixed
 
 - `futureValue` and `presentValue` reject a compounding frequency that is zero or not finite, instead of returning the original amount.
 - `DoubleEntryLedger.fromSnapshot` rejects a snapshot whose journal hash chain does not verify, or whose stored account totals do not match the journal lines.
 - `Converter.convert` rejects an exchange rate that is zero, negative, or not finite.
+
+#### Money
+
+- Allocating or splitting a negative amount lost minor units: -100 split three ways summed to -99.
+- `percentage`, `addPercent`, `subtractPercent`, `simpleInterest` and `interestOnlyPayment` could round an exact half the wrong way, because the rate went through a binary float first.
+- `Money.fromFloat` ignored its `rounding` option, and failed where `process` does not exist.
+
+#### Financial
+
+- The last payment of a `loan` schedule could be negative when earlier payments had been rounded up.
+- `loan` and `pmt` failed for very small or very large rates, and `irr` for long schedules and steep losses.
+- `Rate.percent(7).toPercent()` returned `7.000000000000001`.
+- `straightLineDepreciation` could end a few minor units away from the salvage value. The final year now takes the remainder, so $100 over three years is $33.33, $33.33 and $33.34.
+- `straightLineDepreciation(...).bookValueAtYear` failed for a fractional year.
+
+#### Formatting and parsing
+
+- `money(".-5", "USD")` was accepted and gave -$0.05.
+- `parseLocaleString` dropped the sign for the Unicode minus (used in Swedish, for example) and for a trailing minus, and read `"1e5"` as `15`.
+- Locales with their own digits, such as Arabic and Bengali, no longer mix two digit scripts in one amount.
+
+#### Ledgers
+
+- `getAccountHistory` showed the wrong running balance after a void.
+- `getTrialBalance(asOf)` ignored the date.
+- Snapshots stored as JSON, as documented, can be restored. Snapshots written by 2.3.0 still restore and verify.
+- `recordAsync` calls made at the same time no longer break the hash chain.
+- Editing a metadata object after recording it no longer breaks verification.
+- Querying by tag no longer returns untagged entries, and `limit: 0` returns nothing.
+
+#### Security
+
+- `Money` objects and registered currencies are frozen, and dates in ledger entries cannot be changed. They were only read-only in TypeScript. On older Node.js versions such as 20, `assert.deepStrictEqual` tells these dates apart from a plain `Date`, so compare `getTime()` there.
+- The hash of a reversing entry covers the entry it voids. Removing a void from a stored snapshot went unnoticed, and allowed the entry to be reversed twice.
+- `DoubleEntryLedger.verify()` also checks entry numbers and account totals.
+- `DoubleEntryLedger.post` checks and posts the same copy of its input.
+- Added `tests/security`, and a [guide](docs/guides/tamper-evidence.md) to what the ledgers detect and what they do not.
+
+#### Package
+
+- The ES module build could not hash synchronously, so `Ledger.record` and `DoubleEntryLedger` threw.
+- `"monetra"`, `"monetra/ledger"`, `"monetra/financial"` and `"monetra/tokens"` share one `Money` class and one currency registry. `instanceof` checks failed between them.
+- Errors keep their class name in `error.name` in the minified build.
+- Bundling for the browser no longer needs a `crypto` polyfill.
+
+#### Documentation
+
+- Corrected wrong figures in the financial guide, and code samples that used methods that do not exist.
+- Added a [wallet ledger example](docs/examples/wallet-ledger.md) for apps where users hold balances.
 
 ## [2.3.0] - 2026-02-06
 

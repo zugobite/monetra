@@ -16,16 +16,46 @@ import {
   verifyChain,
   verifyChainSync,
 } from "./verification";
-import { randomUUID } from "crypto";
+import { randomId } from "../platform/crypto";
+import { frozenCopy, readonlyDate, reviveDate, reviveMoney } from "./restore";
 
 /**
  * Current snapshot format version.
  */
 const SNAPSHOT_VERSION = 3;
 
+const INTEGRITY_ERROR = "Ledger snapshot integrity check failed";
+
+/**
+ * Rebuilds the entries of a snapshot, including one that went through JSON.
+ */
+function reviveEntries(entries: Entry[]): Entry[] {
+  return entries.map((entry) => {
+    const metadata = { ...entry.metadata };
+    if (metadata.timestamp !== undefined) {
+      metadata.timestamp = reviveDate(metadata.timestamp);
+    }
+    // Entries hashed as JSON depend on every key and on the key order. The
+    // current format covers a fixed set of fields, so nothing else is kept.
+    const { id, previousHash, hash, hashVersion } = entry;
+    const fields =
+      hashVersion === LEDGER_HASH_VERSION
+        ? { id, previousHash, hash, hashVersion }
+        : entry;
+    return Object.freeze({
+      ...fields,
+      money: reviveMoney(entry.money),
+      metadata: frozenCopy(metadata),
+      createdAt: reviveDate(entry.createdAt),
+    });
+  });
+}
+
 export class Ledger {
   private entries: Entry[] = [];
   private currency: string;
+  /** Settles when every `recordAsync` call made so far has finished. */
+  private pending: Promise<unknown> = Promise.resolve();
 
   constructor(currency: string | Currency) {
     this.currency = typeof currency === "string" ? currency : currency.code;
@@ -34,81 +64,75 @@ export class Ledger {
   /**
    * Records a transaction in the ledger.
    * Returns the created entry for reference.
-   * Note: This is the synchronous version for Node.js. Use recordAsync for browser support.
    */
   record(money: Money, metadata: TransactionMetadata): Entry {
-    if (money.currency.code !== this.currency) {
-      throw new CurrencyMismatchError(this.currency, money.currency.code);
-    }
-
-    const previousHash =
-      this.entries.length > 0
-        ? this.entries[this.entries.length - 1].hash
-        : null;
-
-    // Construct the entry content first
-    const content = {
-      id: randomUUID(),
-      money,
-      metadata: Object.freeze({
-        ...metadata,
-        timestamp: metadata.timestamp ?? new Date(),
-      }),
-      createdAt: new Date(),
-      previousHash,
-    };
-
-    const hash = ledgerEntryHashSync(content);
-
-    const entry: Entry = {
-      ...content,
-      hash,
-      hashVersion: LEDGER_HASH_VERSION,
-    };
-
-    this.entries.push(Object.freeze(entry)); // Immutable
-
-    return entry;
+    const content = this.entryContent(money, metadata);
+    return this.append(content, ledgerEntryHashSync(content));
   }
 
   /**
-   * Records a transaction in the ledger (async version for browser support).
+   * Records a transaction in the ledger, hashing with SubtleCrypto in browsers.
    * Returns the created entry for reference.
+   *
+   * Calls made at the same time are recorded one after another, in call order.
    */
   async recordAsync(
     money: Money,
     metadata: TransactionMetadata,
   ): Promise<Entry> {
+    // Reject a bad amount, and copy the metadata, before waiting for a turn.
+    let content = this.entryContent(money, metadata);
+
+    const recorded = this.pending.then(async () => {
+      for (;;) {
+        const previousHash = this.lastHash();
+        content = { ...content, previousHash };
+        const hash = await ledgerEntryHash(content);
+        // record() may have added an entry during the wait. Link to that one.
+        if (this.lastHash() === previousHash) {
+          return this.append(content, hash);
+        }
+      }
+    });
+    this.pending = recorded.catch(() => undefined);
+    return recorded;
+  }
+
+  private lastHash(): string | null {
+    return this.entries.length > 0
+      ? this.entries[this.entries.length - 1].hash
+      : null;
+  }
+
+  private entryContent(
+    money: Money,
+    metadata: TransactionMetadata,
+  ): Omit<Entry, "hash" | "hashVersion"> {
     if (money.currency.code !== this.currency) {
       throw new CurrencyMismatchError(this.currency, money.currency.code);
     }
-
-    const previousHash =
-      this.entries.length > 0
-        ? this.entries[this.entries.length - 1].hash
-        : null;
-
-    const content = {
-      id: randomUUID(),
+    return {
+      id: randomId(),
       money,
-      metadata: Object.freeze({
+      metadata: frozenCopy({
         ...metadata,
         timestamp: metadata.timestamp ?? new Date(),
       }),
-      createdAt: new Date(),
-      previousHash,
+      createdAt: readonlyDate(new Date()),
+      previousHash: this.lastHash(),
     };
+  }
 
-    const hash = await ledgerEntryHash(content);
-
-    const entry: Entry = {
+  private append(
+    content: Omit<Entry, "hash" | "hashVersion">,
+    hash: string,
+  ): Entry {
+    const entry: Entry = Object.freeze({
       ...content,
       hash,
       hashVersion: LEDGER_HASH_VERSION,
-    };
-
-    this.entries.push(Object.freeze(entry));
-
+    });
+    this.entries.push(entry);
     return entry;
   }
 
@@ -154,7 +178,7 @@ export class Ledger {
         return false;
       if (filter.maxAmount && entry.money.greaterThan(filter.maxAmount))
         return false;
-      if (filter.tags && entry.metadata.tags) {
+      if (filter.tags && filter.tags.length > 0) {
         const hasTag = filter.tags.some((tag) =>
           entry.metadata.tags?.includes(tag),
         );
@@ -217,28 +241,48 @@ export class Ledger {
 
   /**
    * Restores from a snapshot (sync version).
+   *
+   * Accepts the object returned by `snapshot()`, or that object after
+   * `JSON.stringify` and `JSON.parse`.
+   *
+   * @throws {Error} If the hash chain, currency, or balance does not match. The
+   * `checksum` field is not checked.
    */
   static fromSnapshot(snapshot: LedgerSnapshot): Ledger {
-    const ledger = new Ledger(snapshot.currency);
-    // Verify integrity before restoring
-    if (!verifyChainSync(snapshot.entries)) {
-      throw new Error("Ledger snapshot integrity check failed");
+    const ledger = Ledger.revive(snapshot);
+    if (!verifyChainSync(ledger.entries) || !ledger.matches(snapshot)) {
+      throw new Error(INTEGRITY_ERROR);
     }
-    ledger.entries = [...snapshot.entries];
     return ledger;
   }
 
   /**
    * Restores from a snapshot (async version for browsers).
+   * See {@link Ledger.fromSnapshot}.
    */
   static async fromSnapshotAsync(snapshot: LedgerSnapshot): Promise<Ledger> {
-    const ledger = new Ledger(snapshot.currency);
-    // Verify integrity before restoring
-    const isValid = await verifyChain(snapshot.entries);
-    if (!isValid) {
-      throw new Error("Ledger snapshot integrity check failed");
+    const ledger = Ledger.revive(snapshot);
+    if (!(await verifyChain(ledger.entries)) || !ledger.matches(snapshot)) {
+      throw new Error(INTEGRITY_ERROR);
     }
-    ledger.entries = [...snapshot.entries];
     return ledger;
+  }
+
+  private static revive(snapshot: LedgerSnapshot): Ledger {
+    const ledger = new Ledger(snapshot.currency);
+    ledger.entries = reviveEntries(snapshot.entries);
+    return ledger;
+  }
+
+  /**
+   * The chain alone still verifies when the newest entries are missing. The
+   * recorded balance shows that something was cut off.
+   */
+  private matches(snapshot: LedgerSnapshot): boolean {
+    return (
+      this.entries.every(
+        (entry) => entry.money.currency.code === this.currency,
+      ) && this.getBalance().equals(reviveMoney(snapshot.balance))
+    );
   }
 }

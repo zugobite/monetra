@@ -3,7 +3,7 @@ import { Currency } from "../currency/Currency";
 import { getCurrency } from "../currency/registry";
 import { InvalidArgumentError } from "../errors";
 import { RoundingMode, divideWithRounding } from "../rounding";
-import { rateToRational } from "./arithmetic";
+import { computedToRational, Rational } from "./decimal";
 
 /**
  * Handles currency conversion using exchange rates.
@@ -15,10 +15,7 @@ import { rateToRational } from "./arithmetic";
 export class Converter {
   private rates: Record<string, number>;
   private base: string;
-  private rationals = new Map<
-    string,
-    { numerator: bigint; denominator: bigint }
-  >();
+  private rationals = new Map<string, Rational>();
 
   /**
    * Creates a new Converter.
@@ -84,9 +81,7 @@ export class Converter {
    * A rate is parsed once per currency. Missing rates stay missing.
    * Zero, negative, and non-finite rates throw on use.
    */
-  private rational(
-    code: string,
-  ): { numerator: bigint; denominator: bigint } | undefined {
+  private rational(code: string): Rational | undefined {
     if (this.rates[code] === undefined) return undefined;
     const cached = this.rationals.get(code);
     if (cached) return cached;
@@ -97,7 +92,7 @@ export class Converter {
         "Exchange rate must be a finite number greater than zero",
       );
     }
-    const rational = rateToRational(rate);
+    const rational = computedToRational(rate);
     this.rationals.set(code, rational);
     return rational;
   }

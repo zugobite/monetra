@@ -6,7 +6,15 @@ import { assertSameCurrency } from "./guards";
 import { add, subtract, multiply, divide } from "./arithmetic";
 import { allocate } from "./allocation";
 import { parseToMinor } from "../format/parser";
-import { format } from "../format/formatter";
+import { format, FormatOptions } from "../format/formatter";
+import { InvalidArgumentError } from "../errors/InvalidArgumentError";
+import { InvalidPrecisionError } from "../errors/InvalidPrecisionError";
+import {
+  computedToRational,
+  divideRational,
+  scaleMinor,
+  toRational,
+} from "./decimal";
 
 /**
  * Represents a monetary value in a specific currency.
@@ -28,13 +36,37 @@ export class Money {
   private constructor(minor: bigint, currency: Currency) {
     this.minor = minor;
     this.currency = currency;
+    // `readonly` is gone once TypeScript is compiled. This is not.
+    Object.freeze(this);
   }
 
   private static resolveCurrency(currency: Currency | string): Currency {
     if (typeof currency === "string") {
       return getCurrency(currency);
     }
-    return currency;
+    // Keep a copy, so that editing the object later cannot change the amount
+    return Object.isFrozen(currency)
+      ? currency
+      : Object.freeze({ ...currency });
+  }
+
+  /**
+   * Only whole numbers that are exactly representable. `BigInt()` alone also
+   * takes `true`, `""` (as 0) and `"0x10"` (as 16).
+   */
+  private static toMinor(value: unknown): bigint {
+    if (typeof value === "bigint") return value;
+    if (typeof value === "number" && Number.isSafeInteger(value)) {
+      return BigInt(value);
+    }
+    if (typeof value === "string" && /^-?\d+$/.test(value)) {
+      return BigInt(value);
+    }
+    throw new InvalidArgumentError(
+      typeof value === "number" && Number.isInteger(value)
+        ? `${value} is too large to be exact as a number. Pass a BigInt`
+        : "Minor units must be a whole number",
+    );
   }
 
   /**
@@ -43,12 +75,13 @@ export class Money {
    * @param minor - The amount in minor units. Can be a number or BigInt.
    * @param currency - The currency of the money (object or code string).
    * @returns A new Money instance.
+   * @throws {InvalidArgumentError} If the amount is not a whole number, or is a number beyond `Number.MAX_SAFE_INTEGER`.
    * @example
    * const m = Money.fromMinor(100, USD); // $1.00
    * const m2 = Money.fromMinor(100, 'USD'); // $1.00
    */
   static fromMinor(minor: bigint | number, currency: Currency | string): Money {
-    return new Money(BigInt(minor), Money.resolveCurrency(currency));
+    return new Money(Money.toMinor(minor), Money.resolveCurrency(currency));
   }
 
   /**
@@ -102,8 +135,10 @@ export class Money {
    *
    * @param amount - The float amount in major units.
    * @param currency - The currency.
-   * @param options - Options for handling precision.
+   * @param options - Options for handling precision. `rounding` applies when the
+   * amount has more decimals than the currency, and defaults to `HALF_UP`.
    * @returns A new Money instance.
+   * @throws {InvalidArgumentError} If the amount is not finite.
    */
   static fromFloat(
     amount: number,
@@ -113,7 +148,9 @@ export class Money {
       suppressWarning?: boolean;
     },
   ): Money {
-    if (!options?.suppressWarning && process.env.NODE_ENV !== "production") {
+    const isProduction =
+      typeof process !== "undefined" && process.env?.NODE_ENV === "production";
+    if (!options?.suppressWarning && !isProduction) {
       console.warn(
         "[monetra] Money.fromFloat() may lose precision. " +
           'Consider using Money.fromMajor("' +
@@ -122,9 +159,12 @@ export class Money {
       );
     }
     const resolvedCurrency = Money.resolveCurrency(currency);
-    const factor = 10 ** resolvedCurrency.decimals;
-    const minorUnits = Math.round(amount * factor);
-    return new Money(BigInt(minorUnits), resolvedCurrency);
+    const minor = scaleMinor(
+      10n ** BigInt(resolvedCurrency.decimals),
+      computedToRational(amount),
+      options?.rounding ?? RoundingMode.HALF_UP,
+    );
+    return new Money(minor, resolvedCurrency);
   }
 
   /**
@@ -275,11 +315,7 @@ export class Money {
    * @param options - Formatting options.
    * @returns The formatted string.
    */
-  format(options?: {
-    locale?: string;
-    symbol?: boolean;
-    display?: "symbol" | "code" | "name";
-  }): string {
+  format(options?: FormatOptions): string {
     return format(this, options);
   }
 
@@ -293,6 +329,7 @@ export class Money {
     const otherMoney = this.resolveOther(other);
     return (
       this.currency.code === otherMoney.currency.code &&
+      this.currency.decimals === otherMoney.currency.decimals &&
       this.minor === otherMoney.minor
     );
   }
@@ -363,13 +400,15 @@ export class Money {
   /**
    * Calculates a percentage of the money.
    * @param percent - The percentage (e.g., 50 for 50%).
+   * The percentage is applied as an exact decimal, so `0.7` means 7/1000.
    * @param rounding - Rounding mode (defaults to HALF_EVEN).
    */
   percentage(
     percent: number,
     rounding: RoundingMode = RoundingMode.HALF_EVEN,
   ): Money {
-    return this.multiply(percent / 100, { rounding });
+    const factor = divideRational(toRational(percent), toRational(100));
+    return new Money(scaleMinor(this.minor, factor, rounding), this.currency);
   }
 
   /**
@@ -504,6 +543,8 @@ export class Money {
    * @param key - The JSON key (unused).
    * @param value - The parsed JSON value.
    * @returns A Money instance if value is a serialized Money object, otherwise the original value.
+   * @throws {InvalidPrecisionError} If the value was written with different decimals than the
+   * currency has now. Reading it anyway would change the amount by a power of ten.
    * @example
    * const json = '{"amount": "1050", "currency": "USD", "precision": 2}';
    * const money = JSON.parse(json, Money.reviver);
@@ -525,7 +566,16 @@ export class Money {
         currency: string;
         precision: number;
       };
-      return Money.fromMinor(BigInt(obj.amount), obj.currency);
+      const money = new Money(
+        Money.toMinor(obj.amount),
+        Money.resolveCurrency(obj.currency),
+      );
+      if (money.currency.decimals !== obj.precision) {
+        throw new InvalidPrecisionError(
+          `Serialized ${obj.currency} amount has ${obj.precision} decimals, but the currency is registered with ${money.currency.decimals}`,
+        );
+      }
+      return money;
     }
     return value;
   }
