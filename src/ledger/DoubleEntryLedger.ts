@@ -50,7 +50,13 @@ import {
 } from "./verification";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 import { randomId } from "../platform/crypto";
-import { frozenCopy, readonlyDate, reviveDate, reviveMoney } from "./restore";
+import {
+  frozenCopy,
+  readonlyDate,
+  reviveDate,
+  reviveMetadata,
+  reviveMoney,
+} from "./restore";
 
 /** Copies the fields that the entry hash covers, and only those. */
 function hashedLine(line: JournalLine): Readonly<JournalLine> {
@@ -1041,12 +1047,8 @@ export class DoubleEntryLedger {
     }
 
     // Restore journal entries
-    ledger.journalEntries = snapshot.journalEntries.map((entry) => {
-      const metadata = { ...entry.metadata };
-      if (metadata.date !== undefined) {
-        metadata.date = reviveDate(metadata.date);
-      }
-      return Object.freeze({
+    ledger.journalEntries = snapshot.journalEntries.map((entry) =>
+      Object.freeze({
         id: entry.id,
         entryNumber: entry.entryNumber,
         lines: Object.freeze(
@@ -1058,7 +1060,7 @@ export class DoubleEntryLedger {
               : Object.freeze(revived);
           }),
         ),
-        metadata: frozenCopy(metadata),
+        metadata: reviveMetadata(entry.metadata, "date", entry.hashVersion),
         createdAt: reviveDate(entry.createdAt),
         previousHash: entry.previousHash,
         isPosted: entry.isPosted,
@@ -1072,8 +1074,8 @@ export class DoubleEntryLedger {
         ...(entry.closesThrough === undefined
           ? {}
           : { closesThrough: reviveDate(entry.closesThrough) }),
-      });
-    });
+      }),
+    );
     ledger.nextEntryNumber = snapshot.nextEntryNumber;
     ledger.closings = ledger.replayClosings() ?? [];
 

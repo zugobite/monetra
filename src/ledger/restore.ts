@@ -1,6 +1,7 @@
 import { getCurrency } from "../currency/registry";
 import { Money } from "../money/Money";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
+import { LEDGER_HASH_VERSION } from "./verification";
 
 const DATE_SETTERS = Object.getOwnPropertyNames(Date.prototype).filter((name) =>
   name.startsWith("set"),
@@ -102,4 +103,41 @@ export function reviveDate(value: unknown): Date {
     throw new InvalidArgumentError("Snapshot contains an invalid date");
   }
   return readonlyDate(date);
+}
+
+/**
+ * A date as 2.3.0 stored it. That version accepted text such as "2024-01-01"
+ * and numbers, and hashed them as they were. The result is a real `Date`, but
+ * its JSON is still the stored value, so the hash keeps matching.
+ */
+function reviveUncheckedDate(value: unknown): Date {
+  // The moment comes from what the hash covers, also for a Date
+  const stored: unknown = value instanceof Date ? value.toJSON() : value;
+  if (typeof stored !== "string" && typeof stored !== "number") {
+    throw new InvalidArgumentError("Snapshot contains an invalid date");
+  }
+  const date = new Date(stored);
+  if (Number.isNaN(date.getTime())) {
+    throw new InvalidArgumentError("Snapshot contains an invalid date");
+  }
+  if (stored === date.toISOString()) return readonlyDate(date);
+  Object.setPrototypeOf(date, readonlyDatePrototype);
+  return Object.freeze(
+    Object.defineProperty(date, "toJSON", { value: () => stored }),
+  );
+}
+
+/** Rebuilds the metadata of an entry. `dateKey` names the field with its date. */
+export function reviveMetadata<T extends object>(
+  metadata: T,
+  dateKey: keyof T,
+  hashVersion: number | undefined,
+): Readonly<T> {
+  const copy = frozenCopy({ ...metadata });
+  const date = metadata[dateKey];
+  if (date === undefined) return copy;
+  const revive =
+    hashVersion === LEDGER_HASH_VERSION ? reviveDate : reviveUncheckedDate;
+  // Replacing a value keeps the key order, which older hashes depend on
+  return Object.freeze({ ...copy, [dateKey]: revive(date) });
 }

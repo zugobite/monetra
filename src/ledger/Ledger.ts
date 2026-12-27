@@ -17,7 +17,13 @@ import {
   verifyChainSync,
 } from "./verification";
 import { randomId } from "../platform/crypto";
-import { frozenCopy, readonlyDate, reviveDate, reviveMoney } from "./restore";
+import {
+  frozenCopy,
+  readonlyDate,
+  reviveDate,
+  reviveMetadata,
+  reviveMoney,
+} from "./restore";
 
 /**
  * Current snapshot format version.
@@ -31,10 +37,6 @@ const INTEGRITY_ERROR = "Ledger snapshot integrity check failed";
  */
 function reviveEntries(entries: Entry[]): Entry[] {
   return entries.map((entry) => {
-    const metadata = { ...entry.metadata };
-    if (metadata.timestamp !== undefined) {
-      metadata.timestamp = reviveDate(metadata.timestamp);
-    }
     // Entries hashed as JSON depend on every key and on the key order. The
     // current format covers a fixed set of fields, so nothing else is kept.
     const { id, previousHash, hash, hashVersion } = entry;
@@ -45,7 +47,7 @@ function reviveEntries(entries: Entry[]): Entry[] {
     return Object.freeze({
       ...fields,
       money: reviveMoney(entry.money),
-      metadata: frozenCopy(metadata),
+      metadata: reviveMetadata(entry.metadata, "timestamp", hashVersion),
       createdAt: reviveDate(entry.createdAt),
     });
   });

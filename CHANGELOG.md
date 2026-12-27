@@ -129,7 +129,7 @@ These calls used to return a wrong or misleading result, and now throw:
 Other changes:
 
 - **Version 2.3.0 cannot verify snapshots written by this version.** `Ledger.fromSnapshot` rejects them there, and `DoubleEntryLedger.fromSnapshot` restores a ledger whose `verify()` returns `false`. Keep a copy of your 2.3.0 snapshots if you may need to go back.
-- Some 2.3.0 snapshots do not load: those with an account changed through `account.debit()` or `account.credit()`, with a date stored as a number or as text such as `"2024-01-01"`, or with an unknown line type. The upgrade guide has a check for this.
+- Some 2.3.0 snapshots do not load: those with an account changed through `account.debit()` or `account.credit()`, with a date that cannot be read, or with an unknown line type. The upgrade guide has a check for this.
 - The snapshot `version` is now 3 for `Ledger` (was 2) and 2 for `DoubleEntryLedger` (was 1).
 - `npv` rounds once at the end instead of rounding every cash flow. Results can differ by up to about half a minor unit per cash flow, so by several minor units for a long series.
 - `getTrialBalance` includes inactive accounts. Leaving them out could make balanced books look unbalanced.
@@ -176,7 +176,7 @@ Other changes:
 
 - `getAccountHistory` showed the wrong running balance after a void.
 - `getTrialBalance(asOf)` ignored the date.
-- Snapshots stored as JSON, as documented, can be restored. Snapshots written by 2.3.0 still restore and verify.
+- Snapshots stored as JSON, as documented, can be restored. Snapshots written by 2.3.0 still restore and verify, also when a date was passed as text or a number.
 - `recordAsync` calls made at the same time no longer break the hash chain.
 - Editing a metadata object after recording it no longer breaks verification.
 - Querying by tag no longer returns untagged entries, and `limit: 0` returns nothing.

@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import legacy from "../fixtures/snapshots-v2.3.0.json";
+import dates from "../fixtures/snapshots-v2.3.0-dates.json";
 
 // Runs the code printed in docs/guides/upgrading-to-3.0.md.
 describe("docs/guides/upgrading-to-3.0.md", () => {
@@ -36,10 +37,15 @@ describe("docs/guides/upgrading-to-3.0.md", () => {
     expect(checkSnapshot(JSON.stringify(changed))).toMatch(/integrity check/);
   });
 
-  it("reports a date that is not a full ISO string", () => {
+  it("accepts dates that were stored as text or a number", () => {
+    expect(checkSnapshot(JSON.stringify(dates.ledger))).toBeUndefined();
+    expect(checkSnapshot(JSON.stringify(dates.doubleEntry))).toBeUndefined();
+  });
+
+  it("reports text that is not a date", () => {
     const changed = structuredClone(legacy.ledger);
     const metadata = changed.entries[0].metadata as Record<string, unknown>;
-    metadata.timestamp = 1700000000000;
+    metadata.timestamp = "yesterday";
     expect(checkSnapshot(JSON.stringify(changed))).toMatch(/invalid date/);
   });
 });

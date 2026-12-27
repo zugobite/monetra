@@ -6,7 +6,7 @@ The TypeScript framework for fintech. Build production-ready financial applicati
 
 [![CI](https://github.com/zugobite/monetra/actions/workflows/ci.yml/badge.svg)](https://github.com/zugobite/monetra/actions/workflows/ci.yml)
 [![Test Coverage](https://img.shields.io/badge/Coverage-99.35%25-brightgreen)](coverage/index.html)
-[![Mutation Score](https://img.shields.io/badge/Mutation_Score-89.42%25-brightgreen)](reports/mutation/mutation.html)
+[![Mutation Score](https://img.shields.io/badge/Mutation_Score-89.59%25-brightgreen)](reports/mutation/mutation.html)
 [![Mathematically Verified](https://img.shields.io/badge/Verified-Property--Based_Tests-purple.svg)](tests/money/PropertyBased.test.ts)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-brightgreen.svg)]()
 

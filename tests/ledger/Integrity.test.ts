@@ -1,11 +1,19 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { createHash } from "node:crypto";
 import * as fc from "fast-check";
-import { DoubleEntryLedger, Ledger, Money } from "../../src";
+import {
+  DoubleEntryLedger,
+  Ledger,
+  Money,
+  openSealedDoubleEntryLedger,
+  openSealedLedger,
+  sealLedger,
+} from "../../src";
 import { canonicalJournalEntry } from "../../src/ledger/verification";
 import { randomId, sha256, sha256Sync } from "../../src/platform/crypto";
 import { sha256Hex } from "../../src/platform/sha256";
 import legacy from "../fixtures/snapshots-v2.3.0.json";
+import legacyDates from "../fixtures/snapshots-v2.3.0-dates.json";
 
 const usd = (minor: bigint | number) => Money.fromMinor(minor, "USD");
 const throughJson = <T>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -251,6 +259,153 @@ describe("snapshots written by v2.3.0", () => {
     expect(double.getAccountHistory("cash").at(-1)!.runningBalance.toDecimalString()).toBe("500.00");
     double.void(double.getJournalEntries()[0].id, "undo");
     expect(double.verify()).toBe(true);
+  });
+});
+
+// 2.3.0 did not check dates, so plain JavaScript could pass text or a number
+describe("dates that v2.3.0 stored as text or a number", () => {
+  const MOMENTS = [
+    "2024-01-15T00:00:00.000Z",
+    "2024-02-15T12:26:40.000Z",
+    "2024-03-01T06:30:00.000Z",
+    "2024-04-01T00:00:00.000Z",
+    "2024-05-01T00:00:00.000Z",
+  ];
+  const simple = () => Ledger.fromSnapshot(legacyDates.ledger as any);
+  const double = () =>
+    DoubleEntryLedger.fromSnapshot(legacyDates.doubleEntry as any);
+  const datesOf = (ledger: Ledger | DoubleEntryLedger) =>
+    (ledger instanceof Ledger
+      ? ledger.getHistory().map((e) => e.metadata.timestamp!)
+      : ledger.getJournalEntries().map((e) => e.metadata.date!)
+    ).slice(0, MOMENTS.length);
+
+  it("load as real, read-only dates", async () => {
+    const viaAsync = await Ledger.fromSnapshotAsync(legacyDates.ledger as any);
+    for (const ledger of [simple(), viaAsync, double()]) {
+      const dates = datesOf(ledger);
+      expect(dates.map((date) => date.toISOString())).toEqual(MOMENTS);
+      for (const date of dates) {
+        expect(date).toBeInstanceOf(Date);
+        expect(() => date.setTime(0)).toThrow(TypeError);
+        expect(Object.isFrozen(date)).toBe(true);
+      }
+      expect(ledger.verify()).toBe(true);
+    }
+    expect(await viaAsync.verifyAsync()).toBe(true);
+    expect(simple().getBalance().toDecimalString()).toBe("150.00");
+  });
+
+  it("count in date filters and statements", () => {
+    const from = new Date("2024-02-01");
+    const to = new Date("2024-03-31");
+    const found = double().query({
+      fromDate: from,
+      toDate: to,
+      includeVoided: true,
+    });
+    expect(found.map((e) => e.metadata.reference)).toEqual(["R1", "R2"]);
+    const income = double().getIncomeStatement({ from, to });
+    expect(income.netIncome.toDecimalString()).toBe("50.00");
+  });
+
+  it("keep their stored form, however often they are saved", () => {
+    const stored = legacyDates.ledger.entries.map((e) => e.metadata);
+    let ledger = simple();
+    let books = double();
+    for (let i = 0; i < 3; i++) {
+      const snapshot = throughJson(ledger.snapshot());
+      expect(snapshot.entries.map((e) => e.metadata)).toEqual(stored);
+      ledger = Ledger.fromSnapshot(snapshot);
+      books = DoubleEntryLedger.fromSnapshot(throughJson(books.snapshot()));
+    }
+    // Without JSON in between
+    ledger = Ledger.fromSnapshot(ledger.snapshot());
+    books = DoubleEntryLedger.fromSnapshot(books.snapshot());
+    for (const restored of [ledger, books]) {
+      expect(datesOf(restored).map((d) => d.toISOString())).toEqual(MOMENTS);
+      expect(restored.verify()).toBe(true);
+    }
+  });
+
+  it("can be sealed", () => {
+    const key = "test-key-with-at-least-32-bytes!!";
+    expect(
+      openSealedLedger(sealLedger(simple(), key), key).verify(),
+    ).toBe(true);
+    expect(
+      openSealedDoubleEntryLedger(sealLedger(double(), key), key).verify(),
+    ).toBe(true);
+  });
+
+  it("do not get in the way of new entries", () => {
+    const ledger = simple();
+    ledger.record(usd(5), { type: "credit" });
+    expect(Ledger.fromSnapshot(throughJson(ledger.snapshot())).verify()).toBe(
+      true,
+    );
+
+    const books = double();
+    books.void(books.getJournalEntries()[0].id, "undo");
+    books.closePeriod({
+      through: new Date("2024-12-31T23:59:59.999Z"),
+      retainedEarningsAccount: "retained",
+    });
+    const restored = DoubleEntryLedger.fromSnapshot(
+      throughJson(books.snapshot()),
+    );
+    expect(restored.verify()).toBe(true);
+    expect(restored.getClosedThrough()).toEqual(books.getClosedThrough());
+  });
+
+  it("are copied as normal dates into a new entry", () => {
+    const [timestamp] = datesOf(simple());
+    const ledger = new Ledger("USD");
+    ledger.record(usd(1), { type: "credit", timestamp });
+    expect(JSON.stringify(ledger.getHistory()[0].metadata.timestamp)).toBe(
+      JSON.stringify(MOMENTS[0]),
+    );
+  });
+
+  it.each([
+    ["the same moment in another form", "2024-01-15T00:00:00.000Z"],
+    ["another day", "2024-01-16"],
+    ["a number", 1705276800000],
+  ])("cannot be replaced by %s", (_, value) => {
+    const ledger = throughJson(legacyDates.ledger) as any;
+    ledger.entries[0].metadata.timestamp = value;
+    expect(() => Ledger.fromSnapshot(ledger)).toThrow(/integrity check/);
+    const books = throughJson(legacyDates.doubleEntry) as any;
+    books.journalEntries[0].metadata.date = value;
+    expect(() => DoubleEntryLedger.fromSnapshot(books)).toThrow(
+      /integrity check/,
+    );
+  });
+
+  it.each(["yesterday", "", null, true, {}])(
+    "are refused when %j is not a date",
+    (value) => {
+      const ledger = throughJson(legacyDates.ledger) as any;
+      ledger.entries[0].metadata.timestamp = value;
+      expect(() => Ledger.fromSnapshot(ledger)).toThrow(/invalid date/);
+    },
+  );
+
+  it("cannot hide another moment behind the stored form", () => {
+    const ledger = throughJson(legacyDates.ledger) as any;
+    const date = new Date(0);
+    date.toJSON = () => "2024-01-15";
+    ledger.entries[0].metadata.timestamp = date;
+    const [restored] = datesOf(Ledger.fromSnapshot(ledger));
+    expect(restored.toISOString()).toBe(MOMENTS[0]);
+  });
+
+  it("are not accepted in entries written by this version", () => {
+    const ledger = new Ledger("USD");
+    ledger.record(usd(1), { type: "credit", timestamp: new Date(0) });
+    const snapshot = throughJson(ledger.snapshot()) as any;
+    snapshot.entries[0].metadata.timestamp = 0;
+    expect(() => Ledger.fromSnapshot(snapshot)).toThrow(/invalid date/);
   });
 });
 

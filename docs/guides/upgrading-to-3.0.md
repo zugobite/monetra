@@ -34,14 +34,16 @@ export function checkSnapshot(json: string): string | undefined {
 
 ### Snapshots that do not load
 
-3.0 loads snapshots written by 2.3.0, including those with voided entries. It refuses one when:
+3.0 loads snapshots written by 2.3.0. That includes voided entries, and dates that plain JavaScript code passed as text or a number, such as `"2024-01-01"`. Those become a real `Date`, read the way `new Date()` reads them. Check the result if you stored text in another form than year-month-day: `"03/04/2024"` becomes March 4, and text without a time zone can be read in local time. The snapshot keeps the text as it was, because the hash covers it.
+
+It refuses a snapshot when:
 
 - **An account was changed with `account.debit()` or `account.credit()`.** Its total does not follow from the journal entries.
-- **An entry was recorded with text or a number as its date**, such as `"2024-01-01"`. TypeScript does not allow this, but 2.3.0 did not check it. Only text in the exact format of `toISOString()` loads.
+- **The date of an entry cannot be read**, such as `"31/12/2024"`.
 - **An entry has a line type other than `debit` or `credit`.**
 - **The data was changed after it was recorded**, including nested metadata that your own code changed later.
 
-Nothing is wrong with the amounts in the second case. To carry such a ledger over, create a new `DoubleEntryLedger` or `Ledger` with 3.0, record the entries again with real dates, and compare the balances. The new entries get new ids and hashes, so keep the old snapshot as the original record.
+To carry such a ledger over, create a new `DoubleEntryLedger` or `Ledger` with 3.0, record the entries again with corrected data, and compare the balances. The new entries get new ids and hashes, so keep the old snapshot as the original record.
 
 ---
 
