@@ -167,7 +167,7 @@ Other changes:
 
 #### Security
 
-- `Money` objects and registered currencies are frozen, and dates in ledger entries cannot be changed. They were only read-only in TypeScript.
+- `Money` objects and registered currencies are frozen, and dates in ledger entries cannot be changed. They were only read-only in TypeScript. On older Node.js versions such as 20, `assert.deepStrictEqual` tells these dates apart from a plain `Date`, so compare `getTime()` there.
 - The hash of a reversing entry covers the entry it voids. Removing a void from a stored snapshot went unnoticed, and allowed the entry to be reversed twice.
 - `DoubleEntryLedger.verify()` also checks entry numbers and account totals.
 - `DoubleEntryLedger.post` checks and posts the same copy of its input.

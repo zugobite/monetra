@@ -64,7 +64,7 @@ for (const [format, { main, ledger, financial, tokens }] of Object.entries(
   });
   const sealed = ledger.sealLedger(books, key);
   const opened = main.openSealedDoubleEntryLedger(sealed, key);
-  assert.deepEqual(opened.getClosedThrough(), past);
+  assert.equal(opened.getClosedThrough().getTime(), past.getTime());
   assert.equal(opened.getBalanceSheet().isBalanced, true);
   assert.throws(
     () => main.openSealedDoubleEntryLedger({ ...sealed, signature: "" }, key),
