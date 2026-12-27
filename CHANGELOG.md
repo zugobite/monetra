@@ -110,18 +110,31 @@ These calls used to return a wrong or misleading result, and now throw:
 - Multiplying or dividing by a string that is not a plain decimal, such as `""` (was `0`) or `"0x10"` (was `16`).
 - Combining amounts with the same currency code but different decimals (`InvalidPrecisionError`), and `defineToken` with decimals that are not a whole number of zero or more.
 - `roi` with an initial value of zero or less (returned `Infinity`), and `irr` with mixed currencies.
+- `npv` with a discount rate below -100%.
+- `futureValue` and `presentValue` with a negative compounding frequency, or a rate of -100% or less per compounding period.
+- `loan` with a negative or fractional number of periods, and `pmt` with a fractional one.
 - `DoubleEntryLedger.post` with no lines, a line type other than `debit` or `credit`, a negative amount, or an inactive account.
 - Restoring a snapshot with missing entries, a balance that does not match, or changed void flags.
-- `Money.fromMinor` and `Money.reviver` with anything but a whole number, such as `""` (was `0`) or `"0x10"` (was `16`), and `Money.fromMinor` with a number beyond `Number.MAX_SAFE_INTEGER`. Pass a `BigInt` there.
-- `parseLocaleString` with more than one amount, such as `"$5 or $9"`, or with digit groups that do not fit the locale, such as `"12,34"` for en-US (was `1234`).
+- `Money.fromMinor` and `Money.reviver` with anything but a whole number, such as `""` (was `0`), `"0x10"` (was `16`), `"+5"`, `" 5 "` or `true`, and `Money.fromMinor` with a number beyond `Number.MAX_SAFE_INTEGER`. Pass a `BigInt` there.
+- `Money.reviver` when the stored `precision` differs from the decimals of the registered currency (`InvalidPrecisionError`).
+- `parseLocaleString` with more than one amount, such as `"$5 or $9"` or `"12-34"` (was `1234`), with more than one decimal separator, such as `"1.2.3"`, or with digit groups that do not fit the locale, such as `"12,34"` for en-US (was `1234`).
 - `registerCurrency` and `defineToken` for an ISO 4217 code with other decimals than the standard, which changed the meaning of every later amount.
 - `account.debit()` and `account.credit()` on an account that belongs to a ledger. They changed the balance without a journal entry. Standalone accounts still work.
 - `DoubleEntryLedger.post` with a `date` that is not a valid `Date`, such as an ISO string. Date filters skipped those entries.
 - A `Map` or `Set` in ledger metadata. The hash did not cover its content.
+- Creating an account with an unknown type, and `getTrialBalance` with an `asOf` that is not a valid `Date`.
 
 Other changes:
 
-- `npv` rounds once at the end instead of rounding every cash flow, so results can differ by a minor unit.
+- **Version 2.3.0 cannot verify snapshots written by this version.** `Ledger.fromSnapshot` rejects them there, and `DoubleEntryLedger.fromSnapshot` restores a ledger whose `verify()` returns `false`. Keep a copy of your 2.3.0 snapshots if you may need to go back.
+- The snapshot `version` is now 3 for `Ledger` (was 2) and 2 for `DoubleEntryLedger` (was 1).
+- `npv` rounds once at the end instead of rounding every cash flow. Results can differ by up to about half a minor unit per cash flow, so by several minor units for a long series.
+- `getTrialBalance` includes inactive accounts. Leaving them out could make balanced books look unbalanced.
+- `getAccountHistory` lists a voided entry as well as its reversal. It only listed the reversal.
+- `Ledger.query` with an empty `tags` array does not filter by tag. It left out every entry with tags.
+- `Money.equals` returns `false` for amounts with the same currency code but different decimals.
+- `Money` keeps a frozen copy of a currency object that is not registered, so `amount.currency` is no longer the same object. Compare `currency.code` instead.
+- Several calls that already failed on invalid input throw another error class, often `InvalidArgumentError` instead of `SyntaxError` or `RangeError`.
 - `loan` with zero periods throws `InvalidArgumentError` instead of an internal error.
 - Hashing is synchronous in every environment. `Ledger.record` and `DoubleEntryLedger` work in browsers and other runtimes without Node.js crypto.
 
@@ -141,6 +154,7 @@ Other changes:
 - Allocating or splitting a negative amount lost minor units: -100 split three ways summed to -99.
 - `percentage`, `addPercent`, `subtractPercent`, `simpleInterest` and `interestOnlyPayment` could round an exact half the wrong way, because the rate went through a binary float first.
 - `Money.fromFloat` ignored its `rounding` option, and failed where `process` does not exist.
+- `Money.fromFloat` rounds the decimal value, with halves away from zero. `1.005` is $1.01 (was $1.00), and `-0.125` is -$0.13 (was -$0.12).
 
 #### Financial
 
