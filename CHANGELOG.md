@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.0.0] - 2026-12-27
+
+This version has breaking changes. Read the [upgrade guide](docs/guides/upgrading-to-3.0.md) first, and keep a copy of your stored ledger snapshots.
 
 ### Added
 
@@ -127,6 +129,7 @@ These calls used to return a wrong or misleading result, and now throw:
 Other changes:
 
 - **Version 2.3.0 cannot verify snapshots written by this version.** `Ledger.fromSnapshot` rejects them there, and `DoubleEntryLedger.fromSnapshot` restores a ledger whose `verify()` returns `false`. Keep a copy of your 2.3.0 snapshots if you may need to go back.
+- Some 2.3.0 snapshots do not load: those with an account changed through `account.debit()` or `account.credit()`, with a date that cannot be read, or with an unknown line type. The upgrade guide has a check for this.
 - The snapshot `version` is now 3 for `Ledger` (was 2) and 2 for `DoubleEntryLedger` (was 1).
 - `npv` rounds once at the end instead of rounding every cash flow. Results can differ by up to about half a minor unit per cash flow, so by several minor units for a long series.
 - `getTrialBalance` includes inactive accounts. Leaving them out could make balanced books look unbalanced.
@@ -137,7 +140,6 @@ Other changes:
 - Several calls that already failed on invalid input throw another error class, often `InvalidArgumentError` instead of `SyntaxError` or `RangeError`.
 - `loan` with zero periods throws `InvalidArgumentError` instead of an internal error.
 - Hashing is synchronous in every environment. `Ledger.record` and `DoubleEntryLedger` work in browsers and other runtimes without Node.js crypto.
-
 - New ledger and double-entry entries hash a fixed field string instead of `JSON.stringify`. The snapshot checksum is the last entry hash, so snapshot does not hash the history again. Snapshots written earlier omit `hashVersion` and still verify with the JSON preimage.
 - `Money.allocate` uses safe-integer ratios directly and skips the remainder sort when the amount divides evenly.
 - `Money.multiply` and `Money.divide` accept a safe integer without parsing a decimal string.
@@ -174,7 +176,7 @@ Other changes:
 
 - `getAccountHistory` showed the wrong running balance after a void.
 - `getTrialBalance(asOf)` ignored the date.
-- Snapshots stored as JSON, as documented, can be restored. Snapshots written by 2.3.0 still restore and verify.
+- Snapshots stored as JSON, as documented, can be restored. Snapshots written by 2.3.0 still restore and verify, also when a date was passed as text or a number.
 - `recordAsync` calls made at the same time no longer break the hash chain.
 - Editing a metadata object after recording it no longer breaks verification.
 - Querying by tag no longer returns untagged entries, and `limit: 0` returns nothing.
@@ -196,6 +198,7 @@ Other changes:
 
 #### Documentation
 
+- Added an [upgrade guide](docs/guides/upgrading-to-3.0.md) from 2.3.0.
 - Corrected wrong figures in the financial guide, and code samples that used methods that do not exist.
 - Added a [wallet ledger example](docs/examples/wallet-ledger.md) for apps where users hold balances.
 

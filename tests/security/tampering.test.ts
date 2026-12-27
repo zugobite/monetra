@@ -289,63 +289,63 @@ describe("void records", () => {
   });
 });
 
-describe("snapshots in the v2.3.0 format", () => {
-  const legacy = JSON.parse(
-    readFileSync(
-      resolve(__dirname, "../fixtures/snapshots-v2.3.0.json"),
-      "utf8",
-    ),
-  );
-
-  it("cannot be edited in the Ledger", () => {
-    const original = Ledger.fromSnapshot(json(legacy.ledger));
-    const expected = stateOf(original);
-    const missed = tamperings(legacy.ledger).filter(({ tampered }) => {
-      try {
-        return stateOf(Ledger.fromSnapshot(tampered)) !== expected;
-      } catch {
-        return false;
-      }
-    });
-    expect(missed.map(({ label }) => label)).toEqual([]);
-  });
-
-  it("cannot get new amounts, accounts or text in the journal", () => {
-    const edits = tamperings(legacy.doubleEntry).filter(
-      ({ path }) => path[0] === "journalEntries",
+describe.each(["snapshots-v2.3.0.json", "snapshots-v2.3.0-dates.json"])(
+  "snapshots in the v2.3.0 format: %s",
+  (fixture) => {
+    const legacy = JSON.parse(
+      readFileSync(resolve(__dirname, "../fixtures", fixture), "utf8"),
     );
-    const expected = stateOf(
-      DoubleEntryLedger.fromSnapshot(json(legacy.doubleEntry)),
-    );
-    const missed = edits.filter(({ tampered }) => {
-      try {
-        return stateOf(DoubleEntryLedger.fromSnapshot(tampered)) !== expected;
-      } catch {
-        return false;
-      }
+
+    it("cannot be edited in the Ledger", () => {
+      const original = Ledger.fromSnapshot(json(legacy.ledger));
+      const expected = stateOf(original);
+      const missed = tamperings(legacy.ledger).filter(({ tampered }) => {
+        try {
+          return stateOf(Ledger.fromSnapshot(tampered)) !== expected;
+        } catch {
+          return false;
+        }
+      });
+      expect(missed.map(({ label }) => label)).toEqual([]);
     });
-    expect(missed.map(({ label }) => label)).toEqual([]);
-  });
 
-  // Documented limit: 2.3.0 did not hash the link between the two entries
-  it("can lose a void without detection", () => {
-    const snapshot = json(legacy.doubleEntry);
-    const voided = snapshot.journalEntries.filter((e: any) => e.isVoided);
-    expect(voided).toHaveLength(1);
-    for (const entry of snapshot.journalEntries) {
-      entry.isVoided = false;
-      delete entry.voidedBy;
-      delete entry.voids;
-    }
-    expect(DoubleEntryLedger.fromSnapshot(snapshot).verify()).toBe(true);
-  });
+    it("cannot get new amounts, accounts or text in the journal", () => {
+      const edits = tamperings(legacy.doubleEntry).filter(
+        ({ path }) => path[0] === "journalEntries",
+      );
+      const expected = stateOf(
+        DoubleEntryLedger.fromSnapshot(json(legacy.doubleEntry)),
+      );
+      const missed = edits.filter(({ tampered }) => {
+        try {
+          return stateOf(DoubleEntryLedger.fromSnapshot(tampered)) !== expected;
+        } catch {
+          return false;
+        }
+      });
+      expect(missed.map(({ label }) => label)).toEqual([]);
+    });
 
-  it("cannot be passed off by downgrading a current entry", () => {
-    const snapshot = json(simpleLedger().snapshot());
-    snapshot.entries.forEach((entry: any) => delete entry.hashVersion);
-    expect(() => Ledger.fromSnapshot(snapshot)).toThrow(/integrity/);
-  });
-});
+    // Documented limit: 2.3.0 did not hash the link between the two entries
+    it("can lose a void without detection", () => {
+      const snapshot = json(legacy.doubleEntry);
+      const voided = snapshot.journalEntries.filter((e: any) => e.isVoided);
+      expect(voided).toHaveLength(1);
+      for (const entry of snapshot.journalEntries) {
+        entry.isVoided = false;
+        delete entry.voidedBy;
+        delete entry.voids;
+      }
+      expect(DoubleEntryLedger.fromSnapshot(snapshot).verify()).toBe(true);
+    });
+
+    it("cannot be passed off by downgrading a current entry", () => {
+      const snapshot = json(simpleLedger().snapshot());
+      snapshot.entries.forEach((entry: any) => delete entry.hashVersion);
+      expect(() => Ledger.fromSnapshot(snapshot)).toThrow(/integrity/);
+    });
+  },
+);
 
 // Hashes are not secret. These tests state what they cannot do on their own,
 // and prove the two countermeasures that SECURITY.md describes.

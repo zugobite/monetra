@@ -1,6 +1,6 @@
 {
   "name": "monetra",
-  "version": "2.3.0",
+  "version": "3.0.0",
   "description": "The TypeScript framework for fintech. Double-entry bookkeeping, precision money handling, financial calculations, and audit ledgers. Zero dependencies. Built for SMB fintech developers.",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
