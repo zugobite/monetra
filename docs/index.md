@@ -21,13 +21,14 @@ The foundation of the framework. It handles the low-level mechanics of safe valu
 The application layer that processes value. It implements standard financial formulas verified against established standards.
 - **[Financial Math](logic/financial.md)**: Loan Amortization, NPV, IRR, PMT.
 - **Interest Engine**: Compound vs Simple interest, Day Counting conventions.
-- **Depreciation**: Asset lifecycle tracking.
+- **Depreciation**: Straight-line, declining-balance, sum-of-the-years'-digits, units of production.
+- **Revenue Recognition**: Price allocation and schedules for ASC 606 and IFRS 15.
 - **Options**: Long call and put payoff, profit, and break-even.
 
 ### [Layer 3: Audit (Compliance)](audit/ledger.md)
 The persistence layer that ensures accountability.
 - **[Immutable Ledger](audit/ledger.md)**: Trusted Append-Only Logs.
-- **[Double-Entry Ledger](core/double-entry-ledger.md)**: GAAP-compliant bookkeeping.
+- **[Double-Entry Ledger](core/double-entry-ledger.md)**: Bookkeeping where every entry must balance, with period closing and financial statements.
 - **[Journal Entries](core/journal-entry.md)**: Balanced debit/credit entries.
 - **Verification**: Cryptographic Hashing (SHA-256) of transaction chains.
 - **Governance**: Strict Double-Entry constraints.
@@ -149,7 +150,7 @@ await ledger.record(money("-50", "USD"), {
 });
 
 // Check balance and verify integrity
-console.log(ledger.getBalance("savings").format()); // "$950.00"
+console.log(ledger.getBalance().format()); // "$950.00"
 console.log(ledger.verify()); // true - hash chain verified
 ```
 
@@ -189,10 +190,10 @@ Monetra is designed for applications that require financial precision and audita
 
 ### API Reference
 
-- [Money](./api/money.md) - Core monetary value class
-- [Ledger](./api/ledger.md) - Audit-ready transaction log
-- [Financial](./api/financial.md) - Financial calculations
-- [Currency & Tokens](./api/currency.md) - Currency definitions
+- [Money](./core/money.md) - Core monetary value class
+- [Ledger](./audit/ledger.md) - Audit-ready transaction log
+- [Financial](./logic/financial.md) - Financial calculations
+- [Currency & Tokens](./core/currency.md) - Currency definitions
 
 ### Guides
 
@@ -200,12 +201,15 @@ Monetra is designed for applications that require financial precision and audita
 - [Formatting & Parsing](./guides/formatting.md)
 - [Custom Tokens](./guides/custom-tokens.md)
 - [Error Handling](./guides/error-handling.md)
+- [Compliance](./guides/compliance.md) - Period closing, financial statements, revenue recognition and approvals
+- [Tamper Evidence](./guides/tamper-evidence.md) - What the ledgers detect, and what they do not
 
 ### Framework Examples
 
 - [React.js](./examples/react.md)
 - [Vue.js](./examples/vue.md)
 - [Node.js](./examples/node.md)
+- [Wallet Ledger](./examples/wallet-ledger.md) - Multi-account balances on `DoubleEntryLedger`
 
 ### Best Practices
 

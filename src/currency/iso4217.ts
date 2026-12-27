@@ -1,5 +1,5 @@
 import { Currency } from "./Currency";
-import { registerCurrency } from "./registry";
+import { lockIsoCurrencies, registerCurrency } from "./registry";
 
 // ============================================================================
 // MAJOR WORLD CURRENCIES
@@ -745,3 +745,5 @@ export const CURRENCIES: Record<string, Currency> = {
   ISK,
   MRU,
 };
+
+lockIsoCurrencies();

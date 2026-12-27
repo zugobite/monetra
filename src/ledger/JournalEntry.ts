@@ -27,6 +27,8 @@ export interface JournalMetadata {
   date?: Date;
   /** Who created this entry */
   createdBy?: string;
+  /** Who approved this entry. See `PostingControls` */
+  approvedBy?: string;
   /** Tags for categorization */
   tags?: string[];
   /** Custom metadata */
@@ -75,6 +77,55 @@ export interface JournalEntry {
   readonly voidedBy?: string;
   /** If this entry voids another, reference to the original */
   readonly voids?: string;
+  /**
+   * If this is a period closing, the last moment of the closed period. Nothing
+   * else can be dated up to then.
+   */
+  readonly closesThrough?: Date;
+}
+
+/**
+ * Who made a change, for the audit trail.
+ */
+export interface EntryAuthor {
+  /** Who created this entry */
+  createdBy?: string;
+  /** Who approved this entry */
+  approvedBy?: string;
+}
+
+/**
+ * Options for voiding an entry.
+ */
+export interface VoidOptions extends EntryAuthor {
+  /** Date of the reversing entry (defaults to now) */
+  date?: Date;
+}
+
+/**
+ * Options for closing a period.
+ */
+export interface ClosePeriodOptions extends EntryAuthor {
+  /** Last moment of the period. It is part of the period */
+  through: Date;
+  /**
+   * Equity account that receives the net income. Set it at the end of the
+   * fiscal year, to reset revenue and expenses to zero. Without it, the period
+   * is only locked, which is usual at the end of a month
+   */
+  retainedEarningsAccount?: string;
+}
+
+/**
+ * One journal line of an account, with the account balance after it.
+ */
+export interface AccountHistoryEntry {
+  /** Entry the line belongs to */
+  entry: JournalEntry;
+  /** The line posted to this account */
+  line: Readonly<JournalLine>;
+  /** Account balance after this line, on the account's normal side */
+  runningBalance: Money;
 }
 
 /**
@@ -107,7 +158,7 @@ export interface TrialBalanceEntry {
  * Complete trial balance report.
  */
 export interface TrialBalance {
-  /** Date the trial balance was generated */
+  /** Cut-off date that was requested, or when the report was generated */
   asOf: Date;
   /** Individual account balances */
   entries: TrialBalanceEntry[];

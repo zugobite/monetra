@@ -20,8 +20,8 @@ The `Ledger` class provides an append-only transaction log with hash chain verif
 
 The Ledger is designed for:
 
-- **Immutable History**: Every transaction is permanently recorded
-- **Hash Chain Verification**: Hash chains detect tampering
+- **Append-Only History**: Entries cannot be edited or removed through the API
+- **Hash Chain Verification**: Editing a stored entry breaks the chain
 - **Audit Compliance**: Full transaction history with metadata
 - **Balance Tracking**: Real-time balance calculation
 
@@ -400,8 +400,8 @@ history.forEach((entry) => {
   );
 });
 
-// History is immutable
-history.push({} as any); // This won't modify the actual ledger
+// The array is frozen
+// history.push(entry); // TypeError, and a TypeScript error
 ```
 
 ---
@@ -521,7 +521,9 @@ Verifies the cryptographic integrity of the hash chain (synchronous).
 verify(): boolean
 ```
 
-**Returns:** `true` if the entire chain is valid, `false` if tampered
+**Returns:** `true` if the entire chain is valid, `false` if an entry was changed
+
+The hashes use no secret, so a chain that was rewritten completely, or that lost its newest entries, still verifies. See [Tamper Evidence](../guides/tamper-evidence.md) for how to detect both.
 
 **Examples:**
 
@@ -631,7 +633,7 @@ static fromSnapshot(snapshot: LedgerSnapshot): Ledger
 
 **Returns:** Restored `Ledger` instance
 
-**Throws:** Error if snapshot integrity verification fails
+**Throws:** Error if the hash chain, the currency or the stored balance does not match the entries. Accepts both the live snapshot object and one that went through `JSON.stringify` / `JSON.parse`.
 
 **Examples:**
 
@@ -653,7 +655,7 @@ console.log(ledger.getBalance().format());
 console.log(ledger.getHistory().length);
 
 // Integrity is verified during restoration
-// If tampered, an error is thrown
+// If an entry was edited, an error is thrown
 ```
 
 </details>
@@ -743,9 +745,10 @@ interface Entry {
 interface LedgerSnapshot {
   version: number;
   currency: string;
-  entries: SerializedEntry[];
-  createdAt: string;
-  hash: string;
+  entries: Entry[];
+  balance: Money;
+  createdAt: Date;
+  checksum: string; // Hash of the last entry
 }
 ```
 
@@ -808,6 +811,6 @@ async function processWithdrawal(ledger, amount) {
 
 ## Next Steps
 
-- **[Financial API](./financial.md)** - Compound interest, loans, NPV, IRR
-- **[Currency & Tokens](./currency.md)** - Custom currencies and crypto tokens
+- **[Financial API](../logic/financial.md)** - Compound interest, loans, NPV, IRR
+- **[Currency & Tokens](../core/currency.md)** - Custom currencies and crypto tokens
 - **[Error Handling Guide](../guides/error-handling.md)** - Handling ledger errors

@@ -67,6 +67,11 @@ export function divide(
   divisor: string | number,
   rounding?: RoundingMode,
 ): bigint {
+  // An empty divisor counts as zero.
+  if (typeof divisor === "string" && divisor.trim() === "") {
+    throw new Error("Division by zero");
+  }
+
   const { numerator, denominator } = parseMultiplier(divisor);
 
   // result = amount / (numerator / denominator)
@@ -88,34 +93,6 @@ export function divide(
   return divideWithRounding(product, numerator, rounding);
 }
 
-/**
- * Decimal places kept when a floating exchange rate is stored as a rational.
- * Matches `convertWithFees`: wide enough for FX pipettes, coarse enough to
- * drop binary float dust.
- */
-export const RATE_DECIMALS = 12;
-
-/**
- * Turns a positive finite rate into a rational at {@link RATE_DECIMALS}.
- * The denominator is always `10 ** RATE_DECIMALS`.
- */
-export function rateToRational(rate: number): {
-  numerator: bigint;
-  denominator: bigint;
-} {
-  const fixed = rate.toFixed(RATE_DECIMALS);
-  const dot = fixed.indexOf(".");
-  let digits = fixed.slice(0, dot) + fixed.slice(dot + 1);
-  digits = digits.replace(/^0+/, "");
-  if (digits === "" || digits === "-") {
-    digits = "0";
-  }
-  return {
-    numerator: BigInt(digits),
-    denominator: 10n ** BigInt(RATE_DECIMALS),
-  };
-}
-
 function parseMultiplier(multiplier: string | number): {
   numerator: bigint;
   denominator: bigint;
@@ -127,19 +104,18 @@ function parseMultiplier(multiplier: string | number): {
     return { numerator: BigInt(multiplier), denominator: 1n };
   }
 
-  const s = typeof multiplier === "string" ? multiplier : multiplier.toString();
+  const s =
+    typeof multiplier === "string" ? multiplier.trim() : multiplier.toString();
 
-  let exp = s.indexOf("e");
-  if (exp === -1) exp = s.indexOf("E");
-  if (exp !== -1) {
+  // `\d+\.?\d*` would take quadratic time on a long run of digits
+  if (/^[+-]?(\d+(\.\d*)?|\.\d+)[eE]/.test(s)) {
     throw new Error("Scientific notation not supported");
   }
-
-  const dot = s.indexOf(".");
-  if (dot !== -1 && s.indexOf(".", dot + 1) !== -1) {
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s)) {
     throw new Error("Invalid number format");
   }
 
+  const dot = s.indexOf(".");
   const integerPart = dot === -1 ? s : s.slice(0, dot);
   const fractionalPart = dot === -1 ? "" : s.slice(dot + 1);
   const denominator = 10n ** BigInt(fractionalPart.length);

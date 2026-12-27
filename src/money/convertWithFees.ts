@@ -3,12 +3,15 @@ import { getCurrency } from "../currency/registry";
 import { InvalidArgumentError } from "../errors";
 import { RoundingMode } from "../rounding";
 import { Money } from "./Money";
-
-/**
- * Decimal places kept on the quoted rate before minor-unit rounding.
- * Wide enough for FX pipettes, and coarse enough to drop binary float dust.
- */
-const RATE_DECIMALS = 12;
+import {
+  addRational,
+  computedToRational,
+  divideRational,
+  multiplyRational,
+  Rational,
+  scaleMinor,
+  toRational,
+} from "./decimal";
 
 /**
  * Which side of the bid-ask quote to apply.
@@ -123,7 +126,7 @@ export interface ConversionResult {
  *
  * Conversion uses the same minor-unit formula as `Converter.convert`
  * (`sourceMinor × rate × 10^(targetDecimals - sourceDecimals)`) and the same
- * `HALF_EVEN` rounding. The rate is applied as a decimal string so binary
+ * `HALF_EVEN` rounding. The rate is applied as an exact decimal so binary
  * float residue is not multiplied into minor units.
  *
  * @param options - Amount, target currency, mid rate, and optional costs.
@@ -156,15 +159,20 @@ export function convertWithFees(options: ConversionOptions): ConversionResult {
   const grossAmount = convertAtRate(
     amount,
     target,
-    decimalString(options.rate),
+    computedToRational(options.rate),
   );
   const converted = convertAtRate(principal, target, quoted);
   const percentFee =
     feePercent === 0
       ? Money.zero(target)
-      : converted.multiply(decimalString(feePercent), {
-          rounding: RoundingMode.HALF_EVEN,
-        });
+      : Money.fromMinor(
+          scaleMinor(
+            converted.minor,
+            computedToRational(feePercent),
+            RoundingMode.HALF_EVEN,
+          ),
+          target,
+        );
 
   let netAmount = converted.subtract(percentFee);
   if (flat.target) {
@@ -241,12 +249,14 @@ function quotedRate(
   rate: number,
   spread: number,
   side: ConversionSide,
-): string {
-  const quoted =
-    spread === 0
-      ? decimalString(rate)
-      : decimalString(side === "buy" ? rate + spread / 2 : rate - spread / 2);
-  if (!isPositiveDecimal(quoted)) {
+): Rational {
+  const mid = computedToRational(rate);
+  const half = divideRational(
+    computedToRational(spread),
+    toRational(side === "buy" ? 2 : -2),
+  );
+  const quoted = addRational(mid, half);
+  if (quoted.numerator <= 0n) {
     throw new InvalidArgumentError(
       "Spread is wider than the mid rate; half the spread would not leave a positive sell-side quoted rate",
     );
@@ -295,70 +305,21 @@ function resolveFlatFee(
  * `targetMinor = sourceMinor × rate × 10^(targetDecimals - sourceDecimals)`,
  * rounded HALF_EVEN. Same formula as `Converter.convert`.
  */
-function convertAtRate(amount: Money, target: Currency, rate: string): Money {
-  const scale = target.decimals - amount.currency.decimals;
-  const multiplier = scaleDecimalString(rate, scale);
-  const converted = amount.multiply(multiplier, {
-    rounding: RoundingMode.HALF_EVEN,
-  });
-  if (amount.currency.code === target.code) {
-    return converted;
-  }
-  return Money.fromMinor(converted.minor, target);
+function convertAtRate(amount: Money, target: Currency, rate: Rational): Money {
+  const scale: Rational = {
+    numerator: 10n ** BigInt(target.decimals),
+    denominator: 10n ** BigInt(amount.currency.decimals),
+  };
+  const minor = scaleMinor(
+    amount.minor,
+    multiplyRational(rate, scale),
+    RoundingMode.HALF_EVEN,
+  );
+  return Money.fromMinor(minor, target);
 }
 
 function realizedRate(net: Money, source: Money): number {
   const sourceMajor = Number(source.minor) / 10 ** source.currency.decimals;
   const netMajor = Number(net.minor) / 10 ** net.currency.decimals;
   return netMajor / sourceMajor;
-}
-
-function decimalString(value: number): string {
-  const negative = value < 0;
-  let fixed = Math.abs(value).toFixed(RATE_DECIMALS);
-  fixed = fixed.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
-  if (fixed === "") {
-    return "0";
-  }
-  return negative ? `-${fixed}` : fixed;
-}
-
-function isPositiveDecimal(decimal: string): boolean {
-  return decimal !== "0" && !decimal.startsWith("-");
-}
-
-/**
- * Multiply a canonical decimal string by 10^power. `power` may be negative.
- */
-function scaleDecimalString(decimal: string, power: number): string {
-  const negative = decimal.startsWith("-");
-  const unsigned = negative ? decimal.slice(1) : decimal;
-  const [intRaw, fracRaw = ""] = unsigned.split(".");
-  const digits = `${intRaw}${fracRaw}`;
-  const point = intRaw.length + power;
-
-  if (/^0+$/.test(digits)) {
-    return "0";
-  }
-
-  let scaled: string;
-  if (point <= 0) {
-    scaled = `0.${"0".repeat(-point)}${digits}`;
-  } else if (point >= digits.length) {
-    scaled = `${digits}${"0".repeat(point - digits.length)}`;
-  } else {
-    scaled = `${digits.slice(0, point)}.${digits.slice(point)}`;
-  }
-
-  if (scaled.includes(".")) {
-    scaled = scaled.replace(/0+$/, "").replace(/\.$/, "");
-  }
-  scaled = scaled.replace(/^0+(?=\d)/, "");
-  if (scaled.startsWith(".")) {
-    scaled = `0${scaled}`;
-  }
-  if (scaled === "") {
-    scaled = "0";
-  }
-  return negative && scaled !== "0" ? `-${scaled}` : scaled;
 }

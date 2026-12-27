@@ -65,7 +65,7 @@ Manages 100 assets across USD/EUR currencies with grouping and summation - hedge
 
 ## Monitoring Performance
 
-The benchmarks output JSON results to `./benchmarks/results.json` for tracking performance over time. Use this in CI to detect:
+`pnpm run bench:report` runs every benchmark and appends the results to `./benchmarks/history.json`. Use it to detect:
 
 - **Regressions**: >20% slowdown compared to baseline
 - **Memory leaks**: Unexpected memory growth

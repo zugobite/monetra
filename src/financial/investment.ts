@@ -1,6 +1,11 @@
 import { Money } from "../money/Money";
 import { assertSameCurrency } from "../money/guards";
-import { RoundingMode } from "../rounding/strategies";
+import { divideWithRounding, RoundingMode } from "../rounding";
+import {
+  computedToRational,
+  divideRational,
+  scaleMinor,
+} from "../money/decimal";
 import { CurrencyMismatchError } from "../errors/CurrencyMismatchError";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 
@@ -20,6 +25,7 @@ function minorRatio(numerator: bigint, denominator: bigint): number {
  * @param finalValue - The final value of the investment.
  * @returns The ROI as a decimal (e.g., 0.15 for 15%).
  * @throws {CurrencyMismatchError} If currencies differ.
+ * @throws {InvalidArgumentError} If the initial value is zero or negative.
  */
 export function roi(initialValue: Money, finalValue: Money): number {
   if (initialValue.currency.code !== finalValue.currency.code) {
@@ -29,12 +35,30 @@ export function roi(initialValue: Money, finalValue: Money): number {
     );
   }
 
+  if (initialValue.minor <= 0n) {
+    throw new InvalidArgumentError("Initial value must be positive");
+  }
+
   const gain = finalValue.subtract(initialValue);
   return Number(gain.minor) / Number(initialValue.minor);
 }
 
 /**
+ * Extra decimal places carried on each discounted cash flow, so that only the
+ * total is rounded to a minor unit.
+ */
+const NPV_GUARD = 10n ** 12n;
+
+/**
  * Calculates Net Present Value of cash flows.
+ *
+ * Only the total is rounded. Rounding each flow first drifts by several cents
+ * over a long schedule.
+ *
+ * @param discountRate - Rate per period as a decimal (e.g., 0.1 for 10%).
+ * @param cashFlows - One amount per period. The first is not discounted.
+ * @throws {CurrencyMismatchError} If the cash flows use different currencies.
+ * @throws {InvalidArgumentError} If the rate is not finite, or is -100% or less.
  */
 export function npv(
   discountRate: number,
@@ -43,56 +67,153 @@ export function npv(
   if (cashFlows.length === 0) {
     throw new Error("At least one cash flow required");
   }
-
-  const currency = cashFlows[0].currency;
-
-  let total = Money.zero(currency);
-
-  for (let i = 0; i < cashFlows.length; i++) {
-    const discountFactor = Math.pow(1 + discountRate, i);
-    const discounted = cashFlows[i].divide(discountFactor, {
-      rounding: RoundingMode.HALF_EVEN,
-    });
-    total = total.add(discounted);
+  if (!Number.isFinite(discountRate) || discountRate <= -1) {
+    throw new InvalidArgumentError(
+      "Discount rate must be a finite number greater than -1",
+    );
   }
 
-  return total;
+  const currency = cashFlows[0].currency;
+  const one = computedToRational(1);
+  let total = 0n;
+
+  for (let i = 0; i < cashFlows.length; i++) {
+    assertSameCurrency(cashFlows[0], cashFlows[i]);
+    const factor = Math.pow(1 + discountRate, i);
+    // So far out that the flow is worth nothing today.
+    if (factor === Infinity) continue;
+    total += scaleMinor(
+      cashFlows[i].minor * NPV_GUARD,
+      divideRational(one, computedToRational(factor)),
+      RoundingMode.HALF_EVEN,
+    );
+  }
+
+  return Money.fromMinor(
+    divideWithRounding(total, NPV_GUARD, RoundingMode.HALF_EVEN),
+    currency,
+  );
+}
+
+const IRR_MAX_ITERATIONS = 100;
+const IRR_TOLERANCE = 1e-7;
+
+/**
+ * Newton-Raphson from `guess`. Returns undefined when it leaves the valid
+ * range or does not settle.
+ */
+function irrNewton(values: number[], guess: number): number | undefined {
+  let rate = guess;
+
+  for (let i = 0; i < IRR_MAX_ITERATIONS; i++) {
+    let value = 0;
+    let derivative = 0;
+    for (let j = 0; j < values.length; j++) {
+      value += values[j] / Math.pow(1 + rate, j);
+      derivative -= (j * values[j]) / Math.pow(1 + rate, j + 1);
+    }
+
+    const next = rate - value / derivative;
+    if (!Number.isFinite(next) || next <= -1) return undefined;
+    if (Math.abs(next - rate) < IRR_TOLERANCE) return next;
+    rate = next;
+  }
+
+  return undefined;
 }
 
 /**
- * Calculates Internal Rate of Return using Newton-Raphson method.
- * @returns The IRR as a decimal (e.g., 0.12 for 12%)
+ * Sign of the net present value at the log growth rate `x = ln(1 + r)`.
+ * The polynomial is evaluated from whichever end keeps the powers below one,
+ * so a long schedule does not overflow.
  */
-export function irr(cashFlows: Money[], guess: number = 0.1): number {
-  const values = cashFlows.map((cf) => Number(cf.minor));
+function npvSign(values: number[], x: number): number {
+  const step = Math.exp(-Math.abs(x));
+  let sum = 0;
+  if (x >= 0) {
+    for (let j = values.length - 1; j >= 0; j--) sum = sum * step + values[j];
+  } else {
+    for (let j = 0; j < values.length; j++) sum = sum * step + values[j];
+  }
+  return Math.sign(sum);
+}
 
-  const maxIterations = 100;
-  const tolerance = 1e-7;
-  let rate = guess;
+/**
+ * Scans growth rates from about -99.9999999% to +10^9% for sign changes and
+ * bisects the one closest to `guess`.
+ */
+function irrBracket(values: number[], guess: number): number | undefined {
+  const limit = 20;
+  const steps = 2000;
+  const target = Math.log1p(guess);
+  let best: { low: number; high: number } | undefined;
 
-  for (let i = 0; i < maxIterations; i++) {
-    let npvValue = 0;
-    let derivative = 0;
-
-    for (let j = 0; j < values.length; j++) {
-      const denominator = Math.pow(1 + rate, j);
-      npvValue += values[j] / denominator;
-
-      if (j > 0) {
-        derivative -= (j * values[j]) / Math.pow(1 + rate, j + 1);
+  let low = -limit;
+  let lowSign = npvSign(values, low);
+  for (let i = 1; i <= steps; i++) {
+    const high = -limit + (2 * limit * i) / steps;
+    const highSign = npvSign(values, high);
+    if (lowSign !== highSign) {
+      const distance = Math.abs((low + high) / 2 - target);
+      if (!best || distance < Math.abs((best.low + best.high) / 2 - target)) {
+        best = { low, high };
       }
     }
+    low = high;
+    lowSign = highSign;
+  }
+  if (!best) return undefined;
 
-    const newRate = rate - npvValue / derivative;
-
-    if (Math.abs(newRate - rate) < tolerance) {
-      return newRate;
+  const startSign = npvSign(values, best.low);
+  for (let i = 0; i < 100; i++) {
+    const middle = (best.low + best.high) / 2;
+    if (npvSign(values, middle) === startSign) {
+      best.low = middle;
+    } else {
+      best.high = middle;
     }
+  }
+  return Math.expm1((best.low + best.high) / 2);
+}
 
-    rate = newRate;
+/**
+ * Calculates Internal Rate of Return.
+ *
+ * Uses Newton-Raphson, and falls back to bracketing the root when that
+ * diverges, as it does for steep losses and long schedules. Cash flows that
+ * change sign more than once can have several rates. The one found first from
+ * `guess` is returned.
+ *
+ * @param cashFlows - One amount per period, with at least one inflow and one outflow.
+ * @param guess - Starting rate as a decimal. Must be greater than -1.
+ * @returns The IRR as a decimal (e.g., 0.12 for 12%)
+ * @throws {CurrencyMismatchError} If the cash flows use different currencies.
+ * @throws {InvalidArgumentError} If the cash flows never change sign, or `guess` is not valid.
+ */
+export function irr(cashFlows: Money[], guess: number = 0.1): number {
+  if (!Number.isFinite(guess) || guess <= -1) {
+    throw new InvalidArgumentError(
+      "IRR guess must be a finite number greater than -1",
+    );
+  }
+  for (const cashFlow of cashFlows) {
+    assertSameCurrency(cashFlows[0], cashFlow);
+  }
+  if (
+    !cashFlows.some((cashFlow) => cashFlow.isPositive()) ||
+    !cashFlows.some((cashFlow) => cashFlow.isNegative())
+  ) {
+    throw new InvalidArgumentError(
+      "IRR calculation did not converge: cash flows need at least one inflow and one outflow",
+    );
   }
 
-  throw new Error("IRR calculation did not converge");
+  const values = cashFlows.map((cashFlow) => Number(cashFlow.minor));
+  const rate = irrNewton(values, guess) ?? irrBracket(values, guess);
+  if (rate === undefined) {
+    throw new Error("IRR calculation did not converge");
+  }
+  return rate;
 }
 
 /**

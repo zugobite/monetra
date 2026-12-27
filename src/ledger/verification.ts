@@ -1,4 +1,5 @@
 import { Entry } from "./types";
+import { sha256, sha256Sync } from "../platform/crypto";
 
 /**
  * Entries recorded with this version hash a fixed field string.
@@ -7,64 +8,9 @@ import { Entry } from "./types";
 export const LEDGER_HASH_VERSION = 2;
 
 /**
- * SHA-256 hash function that works in both Node.js and browsers.
+ * Set by {@link setHashFunction}. Replaces SHA-256 everywhere when present.
  */
 let hashFunction: ((data: string) => string | Promise<string>) | null = null;
-
-/**
- * Initializes the hash function based on the environment.
- * Uses Node.js crypto if available, falls back to SubtleCrypto for browsers.
- */
-function getHashFunction(): (data: string) => string | Promise<string> {
-  if (hashFunction) return hashFunction;
-
-  // Private escape hatch for tests to force the SubtleCrypto path.
-  // This does not affect normal usage unless explicitly set.
-  const disableNodeCrypto =
-    (globalThis as unknown as { __MONETRA_DISABLE_NODE_CRYPTO__?: boolean })
-      .__MONETRA_DISABLE_NODE_CRYPTO__ === true;
-
-  // Try Node.js crypto first
-  if (!disableNodeCrypto && typeof globalThis !== "undefined") {
-    try {
-      // Dynamic import to avoid bundler issues
-      const nodeCrypto = require("crypto");
-      if (nodeCrypto && nodeCrypto.createHash) {
-        hashFunction = (data: string): string => {
-          return nodeCrypto.createHash("sha256").update(data).digest("hex");
-        };
-        return hashFunction;
-      }
-    } catch {
-      // Node crypto not available
-    }
-  }
-
-  // Fall back to SubtleCrypto (browser)
-  if (
-    typeof globalThis !== "undefined" &&
-    globalThis.crypto &&
-    globalThis.crypto.subtle
-  ) {
-    hashFunction = async (data: string): Promise<string> => {
-      const encoder = new TextEncoder();
-      const dataBuffer = encoder.encode(data);
-      const hashBuffer = await globalThis.crypto.subtle.digest(
-        "SHA-256",
-        dataBuffer,
-      );
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
-    };
-    return hashFunction;
-  }
-
-  // No crypto available
-  throw new Error(
-    "No cryptographic hash function available. " +
-      "Ensure you are running in Node.js or a browser with SubtleCrypto support.",
-  );
-}
 
 /**
  * Allows injecting a custom hash function for testing or special environments.
@@ -98,41 +44,32 @@ function serialize(data: unknown): string {
 
 /**
  * Generates a SHA-256 hash of the provided data.
- * Works in both Node.js and browser environments.
  *
  * @param data - The data to hash.
- * @returns The hash as a hex string (sync in Node.js, may be async in browser).
+ * @returns The hash as a hex string. In browsers this is a promise, because
+ * it uses SubtleCrypto.
  */
 export function generateHash(data: unknown): string | Promise<string> {
-  const serialized = serialize(data);
-  const fn = getHashFunction();
-  return fn(serialized);
+  return hashSerialized(serialize(data));
 }
 
 /**
- * Synchronous version of generateHash for environments that support it.
- * Throws if only async hashing is available (browser without await).
+ * Synchronous version of generateHash. Works in Node.js and browsers.
  *
  * @param data - The data to hash.
  * @returns The hash as a hex string.
+ * @throws {Error} If an asynchronous function was injected with setHashFunction.
  */
 export function generateHashSync(data: unknown): string {
-  const result = generateHash(data);
-  if (result instanceof Promise) {
-    throw new Error(
-      "Synchronous hashing not available in this environment. " +
-        "Use generateHash() with await instead.",
-    );
-  }
-  return result;
+  return hashSerializedSync(serialize(data));
 }
 
 function hashSerialized(serialized: string): string | Promise<string> {
-  return getHashFunction()(serialized);
+  return (hashFunction ?? sha256)(serialized);
 }
 
 function hashSerializedSync(serialized: string): string {
-  const result = hashSerialized(serialized);
+  const result = (hashFunction ?? sha256Sync)(serialized);
   if (result instanceof Promise) {
     throw new Error(
       "Synchronous hashing not available in this environment. " +
@@ -158,28 +95,38 @@ function encodeString(value: string): string {
   return `"${value}"`;
 }
 
+/**
+ * Encodes a metadata value the way it reads after a JSON round trip, with
+ * object keys sorted. A date hashes like its ISO string and a Money like its
+ * `toJSON()`, so a ledger restored from stored JSON still verifies.
+ */
 function encodeField(value: unknown): string {
   if (typeof value === "string") return encodeString(value);
-  if (typeof value === "number" || typeof value === "boolean") {
-    return JSON.stringify(value);
+  if (typeof value === "bigint") return encodeString(value.toString());
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value) ?? "null";
   }
-  if (value === null) return "null";
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value === "bigint") return value.toString();
-  if (
-    value &&
-    typeof value === "object" &&
-    "minor" in value &&
-    "currency" in value
-  ) {
-    const money = value as {
-      minor: bigint;
-      currency: { code: string } | string;
-    };
-    return `${money.minor.toString()} ${moneyCode(money.currency)}`;
+  const toJSON = (value as { toJSON?: unknown }).toJSON;
+  if (typeof toJSON === "function") {
+    return encodeField(toJSON.call(value));
   }
-  return JSON.stringify(value, (_key, nested) =>
-    typeof nested === "bigint" ? nested.toString() : nested,
+  if (Array.isArray(value)) {
+    return `[${value.map(encodeField).join(",")}]`;
+  }
+  const record = value as Record<string, unknown>;
+  const fields = Object.keys(record)
+    .filter((key) => isEncodable(record[key]))
+    .sort()
+    .map((key) => `${encodeString(key)}:${encodeField(record[key])}`);
+  return `{${fields.join(",")}}`;
+}
+
+/** JSON drops these from an object, so the hash leaves them out too. */
+function isEncodable(value: unknown): boolean {
+  return (
+    value !== undefined &&
+    typeof value !== "function" &&
+    typeof value !== "symbol"
   );
 }
 
@@ -189,7 +136,7 @@ function canonicalMetadata(metadata: object): string {
   let out = "";
   for (const key of keys) {
     const value = record[key];
-    if (value === undefined) continue;
+    if (!isEncodable(value)) continue;
     out += encodeField(key);
     out += "=";
     out += encodeField(value);
@@ -209,7 +156,7 @@ export function canonicalLedgerEntry(entry: {
   previousHash: string | null;
 }): string {
   return (
-    entry.id +
+    encodeString(entry.id) +
     "\n" +
     entry.money.minor.toString() +
     " " +
@@ -224,8 +171,11 @@ export function canonicalLedgerEntry(entry: {
 
 /**
  * Canonical preimage for a double-entry journal entry. Does not include `hash`.
+ * Free text is quoted and the line count is written out, so text that contains
+ * line breaks cannot pass for another line.
  * Void flags that are applied after posting must be passed as they were hashed
- * (`isPosted` true, `isVoided` false).
+ * (`isPosted` true, `isVoided` false). An entry that reverses another one ends
+ * with the ID of that entry, and one that closes a period with its last moment.
  */
 export function canonicalJournalEntry(entry: {
   id: string;
@@ -241,22 +191,24 @@ export function canonicalJournalEntry(entry: {
   previousHash: string | null;
   isPosted: boolean;
   isVoided: boolean;
+  voids?: string;
+  closesThrough?: Date;
 }): string {
-  let lines = "";
+  let lines = String(entry.lines.length) + "\n";
   for (const line of entry.lines) {
-    lines += line.accountId;
+    lines += encodeString(line.accountId);
     lines += "\n";
     lines += line.amount.minor.toString();
     lines += " ";
     lines += moneyCode(line.amount.currency);
     lines += "\n";
-    lines += line.type;
+    lines += encodeString(line.type);
     lines += "\n";
-    lines += line.memo ?? "";
+    lines += line.memo === undefined ? "" : encodeString(line.memo);
     lines += "\n";
   }
   return (
-    entry.id +
+    encodeString(entry.id) +
     "\n" +
     String(entry.entryNumber) +
     "\n" +
@@ -267,7 +219,11 @@ export function canonicalJournalEntry(entry: {
     (entry.previousHash ?? "") +
     "\n" +
     (entry.isPosted ? "1" : "0") +
-    (entry.isVoided ? "1" : "0")
+    (entry.isVoided ? "1" : "0") +
+    (entry.voids === undefined ? "" : "\n" + encodeString(entry.voids)) +
+    (entry.closesThrough === undefined
+      ? ""
+      : "\ncloses " + entry.closesThrough.toISOString())
   );
 }
 
@@ -305,6 +261,8 @@ export function journalEntryHashSync(entry: {
   previousHash: string | null;
   isPosted: boolean;
   isVoided: boolean;
+  voids?: string;
+  closesThrough?: Date;
 }): string {
   return hashSerializedSync(canonicalJournalEntry(entry));
 }
@@ -323,6 +281,8 @@ export function journalEntryHash(entry: {
   previousHash: string | null;
   isPosted: boolean;
   isVoided: boolean;
+  voids?: string;
+  closesThrough?: Date;
 }): string | Promise<string> {
   return hashSerialized(canonicalJournalEntry(entry));
 }

@@ -157,10 +157,13 @@ try {
 **Solution:**
 
 ```typescript
-import { money, RoundingMode } from "monetra";
+import { Money, RoundingMode } from "monetra";
 
 // Option 1: Round the input
-const amount = money("100.001", "USD", { rounding: RoundingMode.HALF_UP });
+const amount = Money.fromFloat(100.001, "USD", {
+  rounding: RoundingMode.HALF_UP,
+  suppressWarning: true,
+});
 console.log(amount.format()); // "$100.00"
 
 // Option 2: Validate input before creating
@@ -178,16 +181,23 @@ if (validateDecimalPlaces("100.001", 2)) {
 
 ### InsufficientFundsError
 
-Thrown when attempting a withdrawal or transfer without enough balance:
+For withdrawals and transfers without enough balance. Monetra exports this error for your own balance checks. Neither ledger throws it, because a ledger balance may legitimately be negative.
 
 ```typescript
-import { Ledger, money, InsufficientFundsError } from "monetra";
+import { Ledger, money, Money, InsufficientFundsError } from "monetra";
 
-const ledger = new Ledger({ currency: "USD" });
-ledger.credit("wallet", money("50.00", "USD"), "deposit");
+const ledger = new Ledger("USD");
+ledger.record(money("50.00", "USD"), { type: "deposit" });
+
+function withdraw(amount: Money) {
+  if (ledger.getBalance().lessThan(amount)) {
+    throw new InsufficientFundsError("Not enough funds");
+  }
+  ledger.record(amount.negate(), { type: "withdrawal" });
+}
 
 try {
-  ledger.debit("wallet", money("100.00", "USD"), "withdrawal"); // Error: Not enough
+  withdraw(money("100.00", "USD")); // Error: Not enough
 } catch (error) {
   if (error instanceof InsufficientFundsError) {
     console.log(error.code); // "MONETRA_INSUFFICIENT_FUNDS"
@@ -198,21 +208,21 @@ try {
 
 **When it occurs:**
 
-- Ledger debit exceeds account balance
-- Wallet withdrawal attempts
+- Your code throws it when a withdrawal exceeds the balance
+- The [wallet ledger example](../examples/wallet-ledger.md) throws it from `debit()` and `transfer()`
 
 **Solution:**
 
 ```typescript
 import { Ledger, money } from "monetra";
 
-const ledger = new Ledger({ currency: "USD" });
-const balance = ledger.getBalance("wallet");
+const ledger = new Ledger("USD");
+const balance = ledger.getBalance();
 const withdrawal = money("100.00", "USD");
 
 // Check before attempting
-if (balance.gte(withdrawal)) {
-  ledger.debit("wallet", withdrawal, "withdrawal");
+if (balance.greaterThanOrEqual(withdrawal)) {
+  ledger.record(withdrawal.negate(), { type: "withdrawal" });
 } else {
   // Handle insufficient funds gracefully
   console.log("Not enough funds");
@@ -444,7 +454,8 @@ function validateMoneyInput(
 ### Ledger Validation
 
 ```typescript
-import { Ledger, money, Money, MonetraError, MonetraErrorCode } from "monetra";
+import { Money, MonetraError } from "monetra";
+import { WalletLedger } from "./walletLedger"; // see examples/wallet-ledger.md
 
 interface TransferResult {
   success: boolean;
@@ -453,7 +464,7 @@ interface TransferResult {
 }
 
 function safeTransfer(
-  ledger: Ledger,
+  ledger: WalletLedger,
   from: string,
   to: string,
   amount: Money,
@@ -461,7 +472,7 @@ function safeTransfer(
 ): TransferResult {
   // Pre-validation
   const fromBalance = ledger.getBalance(from);
-  if (fromBalance.lt(amount)) {
+  if (fromBalance.lessThan(amount)) {
     return {
       success: false,
       error: `Insufficient funds: need ${amount.format()}, have ${fromBalance.format()}`,
@@ -690,6 +701,7 @@ import {
   RoundingRequiredError,
   RoundingMode,
 } from "monetra";
+import { WalletLedger } from "./walletLedger"; // see examples/wallet-ledger.md
 
 const app = express();
 app.use(express.json());
@@ -702,6 +714,7 @@ function monetraErrorResponse(error: MonetraError) {
     [MonetraErrorCode.ROUNDING_REQUIRED]: 400,
     [MonetraErrorCode.INSUFFICIENT_FUNDS]: 422,
     [MonetraErrorCode.OVERFLOW]: 400,
+    [MonetraErrorCode.INVALID_ARGUMENT]: 400,
   };
 
   return {
@@ -730,7 +743,7 @@ function monetraErrorHandler(
   next(err);
 }
 
-const ledger = new Ledger({ currency: "USD" });
+const ledger = new WalletLedger("USD");
 
 // Transfer endpoint with error handling
 app.post("/api/transfer", async (req, res, next) => {
@@ -834,9 +847,8 @@ function isValidCurrency(code: string): boolean {
 }
 
 // Validate balance before operation
-function canWithdraw(ledger: Ledger, account: string, amount: Money): boolean {
-  const balance = ledger.getBalance(account);
-  return balance.gte(amount);
+function canWithdraw(ledger: Ledger, amount: Money): boolean {
+  return ledger.getBalance().greaterThanOrEqual(amount);
 }
 ```
 
@@ -868,6 +880,7 @@ const userMessages: Record<MonetraErrorCode, string> = {
   [MonetraErrorCode.INSUFFICIENT_FUNDS]:
     "Not enough balance for this transaction",
   [MonetraErrorCode.OVERFLOW]: "Amount is too large to process",
+  [MonetraErrorCode.INVALID_ARGUMENT]: "Please check the values you entered",
 };
 
 function getUserMessage(error: MonetraError): string {
@@ -880,5 +893,5 @@ function getUserMessage(error: MonetraError): string {
 ## Next Steps
 
 - **[Best Practices](../best-practices.md)** - Patterns and anti-patterns
-- **[API Reference](../api/money.md)** - Full Money API
+- **[API Reference](../core/money.md)** - Full Money API
 - **[Allocation Guide](./allocation.md)** - Avoid rounding errors

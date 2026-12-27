@@ -1,14 +1,46 @@
 import { Money } from "../money/Money";
 import { Currency } from "../currency/Currency";
-import { Account, AccountConfig, AccountType } from "./Account";
 import {
+  Account,
+  AccountConfig,
+  AccountType,
+  attachToLedger,
+  postToAccount,
+} from "./Account";
+import { assertControls, frozenControls, PostingControls } from "./controls";
+import {
+  assertDate,
+  BalanceSheetReport,
+  balanceSheet,
+  Books,
+  CashFlowOptions,
+  CashFlowReport,
+  cashFlowStatement,
+  classifiedBalanceSheet,
+  ClassifiedBalanceSheetOptions,
+  ClassifiedBalanceSheetReport,
+  entryDate,
+  EquityReport,
+  equityStatement,
+  IncomeStatementReport,
+  incomeStatement,
+  isTemporary,
+  netCredits,
+  ReportingPeriod,
+} from "./statements";
+import {
+  AccountHistoryEntry,
+  ClosePeriodOptions,
+  EntryAuthor,
   JournalEntry,
   JournalEntryInput,
   JournalLine,
+  JournalMetadata,
   JournalQueryOptions,
   TrialBalance,
   TrialBalanceEntry,
   DoubleEntrySnapshot,
+  VoidOptions,
 } from "./JournalEntry";
 import {
   emptyLedgerChecksumSync,
@@ -17,7 +49,18 @@ import {
   LEDGER_HASH_VERSION,
 } from "./verification";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
-import { randomUUID } from "crypto";
+import { randomId } from "../platform/crypto";
+import { frozenCopy, readonlyDate, reviveDate, reviveMoney } from "./restore";
+
+/** Copies the fields that the entry hash covers, and only those. */
+function hashedLine(line: JournalLine): Readonly<JournalLine> {
+  const { accountId, amount, type, memo } = line;
+  return Object.freeze(
+    memo === undefined
+      ? { accountId, amount, type }
+      : { accountId, amount, type, memo },
+  );
+}
 
 /**
  * Current snapshot format version.
@@ -73,7 +116,41 @@ export class DuplicateAccountError extends Error {
 }
 
 /**
- * Double-Entry Ledger implementing GAAP-compliant bookkeeping.
+ * Error thrown when an entry is dated in a period that has been closed.
+ */
+export class ClosedPeriodError extends Error {
+  readonly date: Date;
+  readonly closedThrough: Date;
+
+  constructor(date: Date, closedThrough: Date) {
+    super(
+      `Cannot post an entry dated ${date.toISOString()}. ` +
+        `The books are closed through ${closedThrough.toISOString()}`,
+    );
+    this.name = "ClosedPeriodError";
+    this.date = date;
+    this.closedThrough = closedThrough;
+  }
+}
+
+/** Settings of a DoubleEntryLedger. A snapshot does not contain them. */
+export interface DoubleEntryLedgerOptions {
+  /** Rules that every new entry has to meet */
+  controls?: PostingControls;
+}
+
+/** What an entry does besides moving money. The hash covers it. */
+interface EntryPurpose {
+  /** ID of the entry that this one reverses */
+  voids?: string;
+  /** Last moment of the period that this entry closes */
+  closesThrough?: Date;
+  /** The reversed entry closed a period */
+  reopens?: boolean;
+}
+
+/**
+ * Double-entry ledger. Every entry must balance before it posts.
  *
  * This ledger enforces the fundamental accounting equation:
  * Assets = Liabilities + Equity
@@ -118,9 +195,16 @@ export class DoubleEntryLedger {
   private journalEntries: JournalEntry[] = [];
   private nextEntryNumber: number = 1;
   private currency: string;
+  private controls: PostingControls;
+  /** Closing entries that are in effect, oldest first. */
+  private closings: JournalEntry[] = [];
 
-  constructor(currency: string | Currency) {
+  constructor(
+    currency: string | Currency,
+    options: DoubleEntryLedgerOptions = {},
+  ) {
     this.currency = typeof currency === "string" ? currency : currency.code;
+    this.controls = frozenControls(options.controls ?? {}, this.currency);
   }
 
   /**
@@ -144,6 +228,7 @@ export class DoubleEntryLedger {
     }
 
     const account = new Account(config);
+    attachToLedger(account);
     this.accounts.set(config.id, account);
     return account;
   }
@@ -193,25 +278,66 @@ export class DoubleEntryLedger {
    * Posts a journal entry to the ledger.
    *
    * The entry must be balanced (total debits = total credits).
-   * All account IDs must exist in the chart of accounts.
+   * All account IDs must exist in the chart of accounts and be active.
    *
    * @throws UnbalancedEntryError if debits don't equal credits
    * @throws AccountNotFoundError if any account ID is invalid
+   * @throws InvalidArgumentError if there are no lines, an amount is negative,
+   * a line is neither a debit nor a credit, an account is inactive, or the date
+   * is not a valid Date
+   * @throws ClosedPeriodError if the date is in a closed period
+   * @throws PostingControlError if the posting controls are not met
    */
   post(input: JournalEntryInput): JournalEntry {
-    // Validate all accounts exist
-    for (const line of input.lines) {
-      if (!this.accounts.has(line.accountId)) {
-        throw new AccountNotFoundError(line.accountId);
+    // Work on a copy, so that what is checked is also what gets posted
+    const lines = input.lines.map(hashedLine);
+    for (const line of lines) {
+      const account = this.getAccountOrThrow(line.accountId);
+      if (!account.isActive) {
+        throw new InvalidArgumentError(
+          `Account "${account.id}" is inactive and does not accept new entries`,
+        );
+      }
+    }
+    return this.postLines(lines, input.metadata);
+  }
+
+  /**
+   * Posts without the active-account check, so that an entry can still be
+   * voided when one of its accounts is inactive.
+   */
+  private postLines(
+    lines: ReadonlyArray<Readonly<JournalLine>>,
+    input: JournalMetadata,
+    purpose: EntryPurpose = {},
+  ): JournalEntry {
+    const { voids, closesThrough } = purpose;
+    const closesOrReopens = closesThrough !== undefined || purpose.reopens;
+    // A closing without a transfer has no lines
+    if (lines.length === 0 && !closesOrReopens) {
+      throw new InvalidArgumentError(
+        "Journal entry must have at least one line",
+      );
+    }
+    for (const line of lines) {
+      if (line.type !== "debit" && line.type !== "credit") {
+        throw new InvalidArgumentError(
+          `Journal line type must be "debit" or "credit", received "${String(line.type)}"`,
+        );
+      }
+      if (line.amount.isNegative()) {
+        throw new InvalidArgumentError(
+          "Journal line amount must not be negative. Swap debit and credit instead",
+        );
       }
     }
 
     // Calculate totals
-    const totalDebits = input.lines
+    const totalDebits = lines
       .filter((l) => l.type === "debit")
       .reduce((sum, l) => sum.add(l.amount), Money.zero(this.currency));
 
-    const totalCredits = input.lines
+    const totalCredits = lines
       .filter((l) => l.type === "credit")
       .reduce((sum, l) => sum.add(l.amount), Money.zero(this.currency));
 
@@ -220,6 +346,16 @@ export class DoubleEntryLedger {
       throw new UnbalancedEntryError(totalDebits, totalCredits);
     }
 
+    const metadata = frozenCopy({ ...input, date: input.date ?? new Date() });
+    // A string would compare as false with every date, and pass any check
+    assertDate(metadata.date, "Entry date");
+    if (!closesOrReopens) this.assertOpen(metadata.date);
+    assertControls(
+      this.controls,
+      metadata,
+      closesOrReopens ? undefined : totalDebits,
+    );
+
     // Create the entry
     const previousHash =
       this.journalEntries.length > 0
@@ -227,17 +363,18 @@ export class DoubleEntryLedger {
         : null;
 
     const entryContent = {
-      id: randomUUID(),
+      id: randomId(),
       entryNumber: this.nextEntryNumber,
-      lines: input.lines.map((l) => Object.freeze({ ...l })),
-      metadata: Object.freeze({
-        ...input.metadata,
-        date: input.metadata.date ?? new Date(),
-      }),
-      createdAt: new Date(),
+      lines: Object.freeze(lines),
+      metadata,
+      createdAt: readonlyDate(new Date()),
       previousHash,
       isPosted: true,
       isVoided: false,
+      ...(voids === undefined ? {} : { voids }),
+      ...(closesThrough === undefined
+        ? {}
+        : { closesThrough: readonlyDate(closesThrough) }),
     };
 
     const hash = journalEntryHashSync(entryContent);
@@ -249,13 +386,8 @@ export class DoubleEntryLedger {
     });
 
     // Post to accounts
-    for (const line of input.lines) {
-      const account = this.accounts.get(line.accountId)!;
-      if (line.type === "debit") {
-        account.debit(line.amount);
-      } else {
-        account.credit(line.amount);
-      }
+    for (const line of lines) {
+      postToAccount(this.accounts.get(line.accountId)!, line.type, line.amount);
     }
 
     this.journalEntries.push(entry);
@@ -272,8 +404,45 @@ export class DoubleEntryLedger {
    *
    * @param entryId - ID of the entry to void
    * @param reason - Reason for voiding
+   * @param options - Date and author of the reversing entry
+   * @throws ClosedPeriodError if the reversal is dated in a closed period. An
+   * entry from a closed period can be voided, but the reversal belongs to a
+   * period that is still open.
    */
-  void(entryId: string, reason: string): JournalEntry {
+  void(
+    entryId: string,
+    reason: string,
+    options: VoidOptions = {},
+  ): JournalEntry {
+    const original = this.journalEntries.find((e) => e.id === entryId);
+    if (
+      original?.closesThrough ||
+      this.journalEntries.some(
+        (e) => e.closesThrough && e.id === original?.voids,
+      )
+    ) {
+      throw new InvalidArgumentError(
+        "A period closing cannot be voided. Use reopenPeriod() or closePeriod()",
+      );
+    }
+    const { date } = options;
+    if (date !== undefined) {
+      assertDate(date, "Date of the reversal");
+      if (original && date < entryDate(original)) {
+        throw new InvalidArgumentError(
+          "A reversal cannot be dated before the entry it reverses",
+        );
+      }
+    }
+    return this.reverse(entryId, reason, options);
+  }
+
+  private reverse(
+    entryId: string,
+    reason: string,
+    { date, createdBy, approvedBy }: VoidOptions,
+    reopens = false,
+  ): JournalEntry {
     const originalIndex = this.journalEntries.findIndex(
       (e) => e.id === entryId,
     );
@@ -289,21 +458,28 @@ export class DoubleEntryLedger {
     }
 
     // Create reversing entry (swap debits and credits)
-    const reversingLines: JournalLine[] = original.lines.map((line) => ({
-      accountId: line.accountId,
-      amount: line.amount,
-      type: line.type === "debit" ? "credit" : "debit",
-      memo: `Reversal: ${line.memo ?? ""}`.trim(),
-    }));
+    const reversingLines = original.lines.map((line) =>
+      hashedLine({
+        accountId: line.accountId,
+        amount: line.amount,
+        type: line.type === "debit" ? "credit" : "debit",
+        memo: `Reversal: ${line.memo ?? ""}`.trim(),
+      }),
+    );
 
-    const reversingEntry = this.post({
-      lines: reversingLines,
-      metadata: {
+    // The hash of the reversing entry covers the ID of the entry it voids
+    const reversingEntry = this.postLines(
+      reversingLines,
+      {
         description: `VOID: ${original.metadata.description} - ${reason}`,
         reference: original.metadata.reference,
         tags: [...(original.metadata.tags ?? []), "void", "reversal"],
+        date,
+        ...(createdBy === undefined ? {} : { createdBy }),
+        ...(approvedBy === undefined ? {} : { approvedBy }),
       },
-    });
+      { voids: entryId, reopens },
+    );
 
     // Mark original as voided (create new frozen object)
     const voidedOriginal: JournalEntry = Object.freeze({
@@ -315,19 +491,189 @@ export class DoubleEntryLedger {
     // Update in place (the array slot)
     this.journalEntries[originalIndex] = voidedOriginal;
 
-    // Mark reversing entry with reference to original
-    const lastIndex = this.journalEntries.length - 1;
-    const reversingWithRef: JournalEntry = Object.freeze({
-      ...this.journalEntries[lastIndex],
-      voids: entryId,
-    });
-    this.journalEntries[lastIndex] = reversingWithRef;
+    return reversingEntry;
+  }
 
-    return reversingWithRef;
+  /**
+   * The last moment of the closed periods, or undefined if none is closed.
+   * Nothing can be posted with a date up to then.
+   */
+  getClosedThrough(): Date | undefined {
+    return this.closings[this.closings.length - 1]?.closesThrough;
+  }
+
+  /**
+   * Closes a period. From then on no entry can be dated in it.
+   *
+   * The closing is an entry in the journal, so the hash chain covers it. With
+   * `retainedEarningsAccount` it also moves the net income to that account and
+   * resets every revenue and expense account to zero. Do that at the end of the
+   * fiscal year.
+   *
+   * @throws InvalidArgumentError if the period is in the future or already
+   * closed, or the account is not an active equity account
+   */
+  closePeriod(options: ClosePeriodOptions): JournalEntry {
+    const { retainedEarningsAccount, createdBy, approvedBy } = options;
+    assertDate(options.through, "through");
+    const through = readonlyDate(options.through);
+    if (through > new Date()) {
+      throw new InvalidArgumentError("Cannot close a period in the future");
+    }
+    const closed = this.getClosedThrough();
+    // The year can still be closed after its last month was locked
+    if (
+      closed &&
+      (retainedEarningsAccount === undefined
+        ? through <= closed
+        : through < closed)
+    ) {
+      throw new InvalidArgumentError(
+        `The books are already closed through ${closed.toISOString()}`,
+      );
+    }
+
+    const lines =
+      retainedEarningsAccount === undefined
+        ? []
+        : this.closingLines(through, retainedEarningsAccount);
+    const entry = this.postLines(
+      lines,
+      {
+        description: `Close period through ${through.toISOString()}`,
+        tags: ["closing"],
+        date: through,
+        ...(createdBy === undefined ? {} : { createdBy }),
+        ...(approvedBy === undefined ? {} : { approvedBy }),
+      },
+      { closesThrough: through },
+    );
+    this.closings.push(entry);
+    return entry;
+  }
+
+  /**
+   * Reopens the period that was closed last, by reversing its closing entry.
+   * Both entries stay in the journal.
+   *
+   * @throws InvalidArgumentError if no period is closed
+   */
+  reopenPeriod(reason: string, author: EntryAuthor = {}): JournalEntry {
+    const closing = this.closings[this.closings.length - 1];
+    if (!closing) {
+      throw new InvalidArgumentError("No period is closed");
+    }
+    const { createdBy, approvedBy } = author;
+    const reversal = this.reverse(
+      closing.id,
+      reason,
+      { date: closing.closesThrough, createdBy, approvedBy },
+      true,
+    );
+    this.closings.pop();
+    return reversal;
+  }
+
+  private assertOpen(date: Date): void {
+    const closed = this.getClosedThrough();
+    if (closed && date <= closed) throw new ClosedPeriodError(date, closed);
+  }
+
+  /** Lines that move every revenue and expense balance to one account. */
+  private closingLines(through: Date, targetId: string): JournalLine[] {
+    const target = this.getAccountOrThrow(targetId);
+    if (target.type !== "equity" || !target.isActive) {
+      throw new InvalidArgumentError(
+        `"${targetId}" must be an active equity account`,
+      );
+    }
+
+    const net = netCredits(this.journalEntries, (e) => entryDate(e) <= through);
+    const lines: JournalLine[] = [];
+    const add = (accountId: string, credit: bigint) => {
+      if (credit === 0n) return;
+      lines.push(
+        hashedLine({
+          accountId,
+          amount: Money.fromMinor(
+            credit < 0n ? -credit : credit,
+            this.currency,
+          ),
+          type: credit < 0n ? "debit" : "credit",
+        }),
+      );
+    };
+    let income = 0n;
+    for (const { id, type } of this.accounts.values()) {
+      if (!isTemporary(type)) continue;
+      const balance = net.get(id) ?? 0n;
+      add(id, -balance);
+      income += balance;
+    }
+    add(targetId, income);
+    return lines;
+  }
+
+  /**
+   * Income statement: revenue, expenses and net income for a period. Closing
+   * entries are left out, so a closed year still reports its income.
+   */
+  getIncomeStatement(period: ReportingPeriod): IncomeStatementReport {
+    return incomeStatement(this.books(), period);
+  }
+
+  /**
+   * Balance sheet: assets, liabilities and equity at a moment. Income that has
+   * not been closed yet is part of equity, as `currentEarnings`.
+   */
+  getBalanceSheet(asOf: Date = new Date()): BalanceSheetReport {
+    return balanceSheet(this.books(), asOf);
+  }
+
+  /**
+   * Balance sheet with current and non-current assets and liabilities.
+   *
+   * @throws InvalidArgumentError if an asset or liability account with a
+   * balance has no term, or if a current portion exceeds the balance
+   */
+  getClassifiedBalanceSheet(
+    options: ClassifiedBalanceSheetOptions,
+  ): ClassifiedBalanceSheetReport {
+    return classifiedBalanceSheet(this.books(), options);
+  }
+
+  /**
+   * Statement of cash flows for a period. It has the operating cash flow by the
+   * direct and the indirect method, and the investing and financing
+   * transactions that involved no cash.
+   *
+   * @throws InvalidArgumentError if an asset or liability account that changed
+   * in the period has no activity, or if an entry does not show which activity
+   * its cash belongs to
+   */
+  getCashFlowStatement(options: CashFlowOptions): CashFlowReport {
+    return cashFlowStatement(this.books(), options);
+  }
+
+  /** Statement of changes in equity for a period. */
+  getEquityStatement(period: ReportingPeriod): EquityReport {
+    return equityStatement(this.books(), period);
+  }
+
+  private books(): Books {
+    return {
+      accounts: [...this.accounts.values()],
+      entries: this.journalEntries,
+      currency: this.currency,
+    };
   }
 
   /**
    * Queries journal entries with various filters.
+   *
+   * A voided entry is left out unless `includeVoided` is set, but the entry
+   * that reverses it is always returned. Set `includeVoided` when adding up
+   * amounts, so that both sides of a void are counted.
    */
   query(options: JournalQueryOptions = {}): JournalEntry[] {
     let entries = [...this.journalEntries];
@@ -341,8 +687,7 @@ export class DoubleEntryLedger {
     if (options.fromDate) {
       entries = entries.filter(
         (e) =>
-          (e.metadata.date ?? e.createdAt) >=
-          (options.fromDate ?? new Date(0)),
+          (e.metadata.date ?? e.createdAt) >= (options.fromDate ?? new Date(0)),
       );
     }
     if (options.toDate) {
@@ -378,7 +723,7 @@ export class DoubleEntryLedger {
     if (options.offset) {
       entries = entries.slice(options.offset);
     }
-    if (options.limit) {
+    if (options.limit !== undefined) {
       entries = entries.slice(0, options.limit);
     }
 
@@ -387,23 +732,18 @@ export class DoubleEntryLedger {
 
   /**
    * Gets the account balance history for a specific account.
+   *
+   * Voided entries are listed along with the entries that reverse them, so the
+   * last running balance always equals the account balance.
    */
-  getAccountHistory(
-    accountId: string,
-  ): Array<{ entry: JournalEntry; line: JournalLine; runningBalance: Money }> {
+  getAccountHistory(accountId: string): AccountHistoryEntry[] {
     const account = this.getAccountOrThrow(accountId);
-    const history: Array<{
-      entry: JournalEntry;
-      line: JournalLine;
-      runningBalance: Money;
-    }> = [];
+    const history: AccountHistoryEntry[] = [];
 
     let runningDebits = Money.zero(this.currency);
     let runningCredits = Money.zero(this.currency);
 
     for (const entry of this.journalEntries) {
-      if (entry.isVoided) continue;
-
       for (const line of entry.lines) {
         if (line.accountId === accountId) {
           if (line.type === "debit") {
@@ -433,17 +773,26 @@ export class DoubleEntryLedger {
    *
    * A trial balance lists all accounts with their debit or credit balances.
    * In a properly maintained ledger, total debits must equal total credits.
+   *
+   * @param asOf - Only count entries dated on or before this moment. The entry
+   * date is `metadata.date`. Without it, every posted entry counts.
    */
   getTrialBalance(asOf?: Date): TrialBalance {
+    if (asOf !== undefined) assertDate(asOf, "asOf");
+    const totals = asOf ? this.journalTotals(asOf) : undefined;
     const entries: TrialBalanceEntry[] = [];
     let totalDebits = Money.zero(this.currency);
     let totalCredits = Money.zero(this.currency);
 
     for (const account of this.accounts.values()) {
-      if (!account.isActive) continue;
-
-      const balance = account.getBalance();
       const classification = account.getClassification();
+      let balance = account.getBalance();
+      if (totals) {
+        const { debits, credits } = totals.get(account.id)!;
+        balance = account.increasesWithDebit()
+          ? debits.subtract(credits)
+          : credits.subtract(debits);
+      }
 
       let debitBalance = Money.zero(this.currency);
       let creditBalance = Money.zero(this.currency);
@@ -499,11 +848,17 @@ export class DoubleEntryLedger {
   }
 
   /**
-   * Verifies the integrity of the journal entry chain.
+   * Verifies the hash chain, the entry numbers, that every account balance
+   * follows from the journal, and that nothing was posted to a closed period.
    *
-   * Note: Voided entries are verified based on their original content.
-   * The isVoided and voidedBy fields are added after creation and not
-   * part of the hash integrity check.
+   * Voided entries are hashed as they were when posted, because the void
+   * fields are added later. Those fields are checked separately: a voided entry
+   * and the entry that reverses it have to point at each other, and the hash of
+   * the reversing entry covers its side.
+   *
+   * Someone who can rewrite the whole ledger can also recompute every hash, or
+   * cut off the newest entries. To detect that, keep the `checksum` of a
+   * snapshot somewhere they cannot write, and compare.
    */
   verify(): boolean {
     for (let i = 0; i < this.journalEntries.length; i++) {
@@ -534,11 +889,75 @@ export class DoubleEntryLedger {
 
       const calculatedHash =
         entry.hashVersion === LEDGER_HASH_VERSION
-          ? journalEntryHashSync(content)
+          ? journalEntryHashSync({
+              ...content,
+              voids: entry.voids,
+              closesThrough: entry.closesThrough,
+            })
           : generateHashSync(content);
       if (entry.hash !== calculatedHash) return false;
+      // Hashed as true above, so a changed value has to be caught here
+      if (entry.isPosted !== true) return false;
     }
-    return true;
+    return (
+      this.voidLinksMatch() &&
+      this.entryNumbersMatch() &&
+      this.accountTotalsMatchJournal() &&
+      this.closingsMatchJournal()
+    );
+  }
+
+  private closingsMatchJournal(): boolean {
+    const closings = this.replayClosings();
+    return (
+      closings !== undefined &&
+      closings.length === this.closings.length &&
+      closings.every(({ id }, i) => id === this.closings[i].id)
+    );
+  }
+
+  /**
+   * Follows the closings and reopenings through the journal. Returns those that
+   * are in effect, or undefined if an entry breaks the rules.
+   */
+  private replayClosings(): JournalEntry[] | undefined {
+    const closingIds = new Set<string>();
+    const open: JournalEntry[] = [];
+    for (const entry of this.journalEntries) {
+      const last = open[open.length - 1];
+      const date = entryDate(entry);
+      if (entry.closesThrough) {
+        // The hash of older entries does not cover this field
+        if (entry.hashVersion !== LEDGER_HASH_VERSION) return undefined;
+        if (date.getTime() !== entry.closesThrough.getTime()) return undefined;
+        if (last && date < last.closesThrough!) return undefined;
+        closingIds.add(entry.id);
+        open.push(entry);
+      } else if (entry.voids !== undefined && closingIds.has(entry.voids)) {
+        if (last?.id !== entry.voids) return undefined;
+        open.pop();
+      } else if (last && date <= last.closesThrough!) {
+        return undefined;
+      }
+    }
+    return open;
+  }
+
+  private voidLinksMatch(): boolean {
+    const byId = new Map(this.journalEntries.map((entry) => [entry.id, entry]));
+    return this.journalEntries.every((entry) => {
+      if (entry.isVoided !== (entry.voidedBy !== undefined)) return false;
+      if (
+        entry.voidedBy !== undefined &&
+        byId.get(entry.voidedBy)?.voids !== entry.id
+      ) {
+        return false;
+      }
+      return (
+        entry.voids === undefined ||
+        byId.get(entry.voids)?.voidedBy === entry.id
+      );
+    });
   }
 
   /**
@@ -573,15 +992,35 @@ export class DoubleEntryLedger {
     };
   }
 
+  /** Entries are numbered from 1 without gaps, and the next number follows on. */
+  private entryNumbersMatch(): boolean {
+    return (
+      this.nextEntryNumber === this.journalEntries.length + 1 &&
+      this.journalEntries.every((entry, i) => entry.entryNumber === i + 1)
+    );
+  }
+
   /**
    * Restores from a snapshot.
+   *
+   * Accepts the object returned by `snapshot()`, or that object after
+   * `JSON.stringify` and `JSON.parse`.
+   *
+   * @throws {Error} If the hash chain, entry numbers, or account totals do not
+   * match. The `checksum` field is not checked.
+   *
+   * @param options - Posting controls. A snapshot does not contain them.
    */
-  static fromSnapshot(snapshot: DoubleEntrySnapshot): DoubleEntryLedger {
-    const ledger = new DoubleEntryLedger(snapshot.currency);
+  static fromSnapshot(
+    snapshot: DoubleEntrySnapshot,
+    options: DoubleEntryLedgerOptions = {},
+  ): DoubleEntryLedger {
+    const ledger = new DoubleEntryLedger(snapshot.currency, options);
 
     // Restore accounts
     for (const accountData of snapshot.accounts) {
-      const account = new Account({
+      // createAccount rejects a duplicate ID and a foreign currency
+      const account = ledger.createAccount({
         id: accountData.id,
         name: accountData.name,
         type: accountData.type as AccountType,
@@ -594,26 +1033,51 @@ export class DoubleEntryLedger {
       });
 
       // Restore balances directly (skip normal posting)
-      const debitsData = JSON.parse(accountData.debits) as { amount: string; currency: string };
-      const creditsData = JSON.parse(accountData.credits) as { amount: string; currency: string };
-      const debits = Money.fromMinor(BigInt(debitsData.amount), debitsData.currency);
-      const credits = Money.fromMinor(BigInt(creditsData.amount), creditsData.currency);
+      const debits = reviveMoney(JSON.parse(accountData.debits));
+      const credits = reviveMoney(JSON.parse(accountData.credits));
 
-      if (!debits.isZero()) {
-        account.debit(debits);
-      }
-      if (!credits.isZero()) {
-        account.credit(credits);
-      }
-
-      ledger.accounts.set(account.id, account);
+      postToAccount(account, "debit", debits);
+      postToAccount(account, "credit", credits);
     }
 
     // Restore journal entries
-    ledger.journalEntries = [...snapshot.journalEntries];
+    ledger.journalEntries = snapshot.journalEntries.map((entry) => {
+      const metadata = { ...entry.metadata };
+      if (metadata.date !== undefined) {
+        metadata.date = reviveDate(metadata.date);
+      }
+      return Object.freeze({
+        id: entry.id,
+        entryNumber: entry.entryNumber,
+        lines: Object.freeze(
+          entry.lines.map((line) => {
+            const revived = { ...line, amount: reviveMoney(line.amount) };
+            // Lines hashed as JSON depend on every key and on the key order
+            return entry.hashVersion === LEDGER_HASH_VERSION
+              ? hashedLine(revived)
+              : Object.freeze(revived);
+          }),
+        ),
+        metadata: frozenCopy(metadata),
+        createdAt: reviveDate(entry.createdAt),
+        previousHash: entry.previousHash,
+        isPosted: entry.isPosted,
+        isVoided: entry.isVoided,
+        hash: entry.hash,
+        ...(entry.hashVersion === undefined
+          ? {}
+          : { hashVersion: entry.hashVersion }),
+        ...(entry.voidedBy === undefined ? {} : { voidedBy: entry.voidedBy }),
+        ...(entry.voids === undefined ? {} : { voids: entry.voids }),
+        ...(entry.closesThrough === undefined
+          ? {}
+          : { closesThrough: reviveDate(entry.closesThrough) }),
+      });
+    });
     ledger.nextEntryNumber = snapshot.nextEntryNumber;
+    ledger.closings = ledger.replayClosings() ?? [];
 
-    if (!ledger.verify() || !ledger.accountTotalsMatchJournal()) {
+    if (!ledger.verify()) {
       throw new Error("Ledger snapshot integrity check failed");
     }
 
@@ -621,49 +1085,56 @@ export class DoubleEntryLedger {
   }
 
   /**
-   * Stored debit and credit totals must equal the journal lines.
-   * `verify()` covers the hash chain. It does not cover these totals.
+   * Debit and credit totals per account, added up from the journal lines.
+   *
+   * @param asOf - Skip entries dated after this moment.
+   * @throws AccountNotFoundError if a line names an unknown account
    */
-  private accountTotalsMatchJournal(): boolean {
-    const debitTotals = new Map<string, Money>();
-    const creditTotals = new Map<string, Money>();
-
-    for (const account of this.accounts.values()) {
-      debitTotals.set(account.id, Money.zero(account.currency));
-      creditTotals.set(account.id, Money.zero(account.currency));
+  private journalTotals(
+    asOf?: Date,
+  ): Map<string, { debits: Money; credits: Money }> {
+    const zero = Money.zero(this.currency);
+    const totals = new Map<string, { debits: Money; credits: Money }>();
+    for (const id of this.accounts.keys()) {
+      totals.set(id, { debits: zero, credits: zero });
     }
 
     for (const entry of this.journalEntries) {
+      if (asOf && entryDate(entry) > asOf) continue;
       for (const line of entry.lines) {
-        const debits = debitTotals.get(line.accountId);
-        const credits = creditTotals.get(line.accountId);
-        if (!debits || !credits) {
-          return false;
-        }
+        const total = totals.get(line.accountId);
+        if (!total) throw new AccountNotFoundError(line.accountId);
         if (line.type === "debit") {
-          debitTotals.set(line.accountId, debits.add(line.amount));
-        } else if (line.type === "credit") {
-          creditTotals.set(line.accountId, credits.add(line.amount));
+          total.debits = total.debits.add(line.amount);
         } else {
-          return false;
+          total.credits = total.credits.add(line.amount);
         }
       }
     }
+    return totals;
+  }
 
-    for (const account of this.accounts.values()) {
-      const debits = debitTotals.get(account.id);
-      const credits = creditTotals.get(account.id);
-      if (
-        !debits ||
-        !credits ||
-        !account.getTotalDebits().equals(debits) ||
-        !account.getTotalCredits().equals(credits)
-      ) {
-        return false;
-      }
-    }
+  /**
+   * Stored debit and credit totals must equal the journal lines.
+   */
+  private accountTotalsMatchJournal(): boolean {
+    const known = this.journalEntries.every((entry) =>
+      entry.lines.every(
+        (line) =>
+          this.accounts.has(line.accountId) &&
+          (line.type === "debit" || line.type === "credit"),
+      ),
+    );
+    if (!known) return false;
 
-    return true;
+    const totals = this.journalTotals();
+    return Array.from(this.accounts.values()).every((account) => {
+      const { debits, credits } = totals.get(account.id)!;
+      return (
+        account.getTotalDebits().equals(debits) &&
+        account.getTotalCredits().equals(credits)
+      );
+    });
   }
 
   /**

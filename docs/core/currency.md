@@ -79,7 +79,7 @@ import { getCurrency, Money } from "monetra";
 
 const eur = getCurrency("EUR");
 const amount = Money.fromMajor("50.00", eur);
-console.log(amount.format()); // "€50.00"
+console.log(amount.format()); // "50,00 €"
 ```
 
 </details>
@@ -96,7 +96,9 @@ function registerCurrency(currency: Currency): void;
 
 **Parameters:**
 
-- `currency` - Currency definition object
+- `currency` - Currency definition object. It is frozen, because changing the decimals later would change the value of existing amounts
+
+**Throws:** `InvalidArgumentError` if the code is a built-in ISO 4217 currency and the decimals differ from the standard
 
 **Examples:**
 
@@ -113,7 +115,7 @@ registerCurrency({
 
 // Now use it like any currency
 const points = money("500", "POINTS");
-console.log(points.format()); // "500 pts"
+console.log(points.format()); // "pts500"
 
 // Register a fictional currency
 registerCurrency({
@@ -124,7 +126,7 @@ registerCurrency({
 });
 
 const galleons = money("100.00", "GAL");
-console.log(galleons.format()); // "₲100.00"
+console.log(galleons.format()); // "₲ 100.00"
 ```
 
 ---
@@ -220,7 +222,7 @@ const MATIC = defineToken({
 
 // Use it with Money
 const balance = money("1500.123456789012345678", MATIC);
-console.log(balance.format()); // "1,500.123456789012345678 MATIC"
+console.log(balance.format()); // "MATIC1,500.123456789012345678"
 
 // Define an ERC-20 token
 const LINK = defineToken({
@@ -246,7 +248,7 @@ const DAI = defineToken({
 });
 
 const daiBalance = money("1000.50", DAI);
-console.log(daiBalance.format()); // "1,000.50 DAI"
+console.log(daiBalance.format()); // "DAI 1,000.500000000000000000"
 ```
 
 </details>
@@ -266,7 +268,7 @@ const REWARDS = defineToken({
 });
 
 const points = money(5000, REWARDS);
-console.log(points.format()); // "5,000 ★"
+console.log(points.format()); // "★5,000"
 ```
 
 </details>
@@ -393,22 +395,22 @@ import { ETH, BTC, USDC, USDT, money } from "monetra";
 
 // Ethereum (18 decimals)
 const ethBalance = money("1.5", ETH);
-console.log(ethBalance.format()); // "1.50 Ξ"
+console.log(ethBalance.format()); // "Ξ 1.500000000000000000"
 console.log(ETH.decimals); // 18
 
 // Bitcoin (8 decimals)
 const btcBalance = money("0.00100000", BTC);
-console.log(btcBalance.format()); // "0.00100000 ₿"
+console.log(btcBalance.format()); // "₿ 0.00100000"
 console.log(BTC.decimals); // 8
 
 // USDC (6 decimals)
 const usdcBalance = money("1000.50", USDC);
-console.log(usdcBalance.format()); // "1,000.50 USDC"
+console.log(usdcBalance.format()); // "USDC1,000.500000"
 console.log(USDC.decimals); // 6
 
 // USDT (6 decimals)
 const usdtBalance = money("500.00", USDT);
-console.log(usdtBalance.format()); // "500.00 ₮"
+console.log(usdtBalance.format()); // "₮500.000000"
 console.log(USDT.decimals); // 6
 ```
 
@@ -437,7 +439,7 @@ class Converter {
 **Constructor Parameters:**
 
 - `base` - Base currency code (e.g., `"USD"`)
-- `rates` - Exchange rates relative to base (e.g., `{ "EUR": 0.85 }` means 1 USD = 0.85 EUR). Each rate used in a conversion must be a finite number greater than zero. `convert` rejects `0` and negative rates. A rate is stored as a rational at 12 decimal places, then applied to minor units with `HALF_EVEN`.
+- `rates` - Exchange rates relative to base (e.g., `{ "EUR": 0.85 }` means 1 USD = 0.85 EUR). Each rate used in a conversion must be a finite number greater than zero. `convert` rejects `0` and negative rates. Rates are applied as exact fractions, read to 15 significant digits, and the result is rounded once to minor units with `HALF_EVEN`.
 
 **Examples:**
 
@@ -458,7 +460,7 @@ const converter = new Converter("USD", {
 // Convert USD to EUR
 const usd = money("100.00", "USD");
 const eur = converter.convert(usd, "EUR");
-console.log(eur.format()); // "€92.00"
+console.log(eur.format()); // "92,00 €"
 
 // Convert EUR to GBP (cross-rate calculation)
 const euros = money("100.00", "EUR");
@@ -703,7 +705,7 @@ function convertWithFees(options: ConversionOptions): ConversionResult;
 
 With no flat fee, the algebraic effective rate is `quotedRate × (1 - feePercent)`. `effectiveRate` is the realized rate, `netAmount / amount` in major units, after `HALF_EVEN` rounding to minor units (the same rounding `Converter` uses). A flat fee pulls `effectiveRate` below that product because the fixed charge is spread across the amount.
 
-The quoted rate is taken to 12 decimal places before minor-unit rounding, so binary residue in the rate does not leak into cents.
+The quoted rate is read to 15 significant digits, so binary residue in the rate does not leak into minor units and very small rates keep their precision.
 
 #### Formulas
 
@@ -831,7 +833,7 @@ portfolio.add(money("2000.00", "USD")); // Adds to existing USD
 
 // Check individual balances
 console.log(portfolio.get("USD").format()); // "$12,000.00"
-console.log(portfolio.get("EUR").format()); // "€5,000.00"
+console.log(portfolio.get("EUR").format()); // "5.000,00 €"
 console.log(portfolio.get("GBP").format()); // "£3,000.00"
 console.log(portfolio.get("JPY").format()); // "¥0" (not added)
 
@@ -847,7 +849,7 @@ console.log(`Total portfolio value: ${totalUSD.format()}`);
 
 // Subtract from portfolio
 portfolio.subtract(money("500.00", "EUR"));
-console.log(portfolio.get("EUR").format()); // "€4,500.00"
+console.log(portfolio.get("EUR").format()); // "4.500,00 €"
 
 // Get all holdings
 const holdings = portfolio.getAll();

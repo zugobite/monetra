@@ -1,4 +1,5 @@
-import { bench, describe } from "vitest";
+import { describe } from "vitest";
+import { bench } from "./bench";
 import { Money } from "../src/money/Money";
 import { USD, EUR, JPY } from "../src/currency/iso4217";
 import { RoundingMode } from "../src/rounding/strategies";

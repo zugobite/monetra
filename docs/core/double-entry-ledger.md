@@ -1,6 +1,8 @@
 # DoubleEntryLedger API Reference
 
-The `DoubleEntryLedger` class provides a complete GAAP-compliant double-entry bookkeeping system with journal entries, trial balance, and audit trail.
+The `DoubleEntryLedger` class provides double-entry bookkeeping with journal entries, trial balance, and audit trail. It rejects entries whose debits and credits differ, and corrects posted entries by reversal instead of editing them.
+
+It provides [period closing, financial statements and approval rules](../guides/compliance.md). Whether your books follow GAAP, IFRS or another standard also depends on what you post.
 
 ---
 
@@ -119,7 +121,7 @@ createAccounts(configs: AccountConfig[]): Account[]
 #### Example
 
 ```typescript
-import { ChartOfAccountsTemplates } from "monetra";
+import { ChartOfAccountsTemplates, DoubleEntryLedger } from "monetra";
 
 const ledger = new DoubleEntryLedger("USD");
 ledger.createAccounts(ChartOfAccountsTemplates.smallBusiness("USD"));
@@ -207,7 +209,7 @@ post(entry: JournalEntryInput): JournalEntry
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `lines` | `JournalLine[]` | ✅ | Debit and credit lines |
-| `metadata` | `EntryMetadata` | ✅ | Entry description and metadata |
+| `metadata` | `JournalMetadata` | ✅ | Entry description and metadata |
 
 **JournalLine**
 
@@ -218,7 +220,7 @@ post(entry: JournalEntryInput): JournalEntry
 | `type` | `"debit" \| "credit"` | ✅ | Entry type |
 | `memo` | `string` | ❌ | Line-level memo |
 
-**EntryMetadata**
+**JournalMetadata**
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -299,6 +301,18 @@ console.log(reversing.voids);      // entry.id
 
 ---
 
+### closePeriod(), reopenPeriod(), getClosedThrough() {#closeperiod}
+
+```typescript
+closePeriod(options: ClosePeriodOptions): JournalEntry
+reopenPeriod(reason: string, author?: { createdBy?: string; approvedBy?: string }): JournalEntry
+getClosedThrough(): Date | undefined
+```
+
+Lock a period, so that `post()` throws `ClosedPeriodError` for any entry dated in it. See [Closing a period](../guides/compliance.md#closing-a-period).
+
+---
+
 ### getJournalEntries() {#getjournalentries}
 
 Returns all journal entries in the ledger.
@@ -318,7 +332,7 @@ getJournalEntries(): JournalEntry[]
 Queries journal entries with filters.
 
 ```typescript
-query(filter: EntryFilter): JournalEntry[]
+query(options?: JournalQueryOptions): JournalEntry[]
 ```
 
 #### Parameters
@@ -328,8 +342,11 @@ query(filter: EntryFilter): JournalEntry[]
 | `accountId` | `string` | Filter by account |
 | `fromDate` | `Date` | Entries on or after date |
 | `toDate` | `Date` | Entries on or before date |
+| `reference` | `string` | Filter by reference |
 | `tags` | `string[]` | Filter by any matching tag |
-| `includeVoided` | `boolean` | Include voided entries (default: `true`) |
+| `includeVoided` | `boolean` | Include voided entries (default: `false`). The reversing entry is always included. |
+| `limit` | `number` | Maximum number of entries |
+| `offset` | `number` | Entries to skip |
 
 #### Returns
 
@@ -360,8 +377,14 @@ const cashEntries = ledger.query({ accountId: "cash" });
 Generates a trial balance report.
 
 ```typescript
-getTrialBalance(): TrialBalance
+getTrialBalance(asOf?: Date): TrialBalance
 ```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `asOf` | `Date` | Only count entries dated on or before this moment (default: all entries) |
 
 #### Returns
 
@@ -373,7 +396,8 @@ getTrialBalance(): TrialBalance
 | `totalDebits` | `Money` | Sum of all debit balances |
 | `totalCredits` | `Money` | Sum of all credit balances |
 | `isBalanced` | `boolean` | Whether debits = credits |
-| `generatedAt` | `Date` | Report timestamp |
+| `asOf` | `Date` | Requested cut-off, or when the report was generated |
+| `currency` | `string` | Currency code |
 
 **TrialBalanceEntry**
 
@@ -404,6 +428,20 @@ console.log(`Total Credits: ${tb.totalCredits.format()}`);
 
 ---
 
+### Financial statements {#statements}
+
+```typescript
+getIncomeStatement(period: { from: Date; to: Date }): IncomeStatementReport
+getBalanceSheet(asOf?: Date): BalanceSheetReport
+getClassifiedBalanceSheet(options: ClassifiedBalanceSheetOptions): ClassifiedBalanceSheetReport
+getCashFlowStatement(options: CashFlowOptions): CashFlowReport
+getEquityStatement(period: { from: Date; to: Date }): EquityReport
+```
+
+See [Financial statements](../guides/compliance.md#financial-statements) for what each one contains, with an example.
+
+---
+
 ### getAccountHistory() {#getaccounthistory}
 
 Returns transaction history for an account with running balance.
@@ -424,12 +462,9 @@ getAccountHistory(accountId: string): AccountHistoryEntry[]
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `entryId` | `string` | Journal entry ID |
-| `date` | `Date` | Entry date |
-| `description` | `string` | Entry description |
-| `debit` | `Money` | Debit amount (or zero) |
-| `credit` | `Money` | Credit amount (or zero) |
-| `runningBalance` | `Money` | Balance after this entry |
+| `entry` | `JournalEntry` | Journal entry the line belongs to |
+| `line` | `JournalLine` | The line posted to this account |
+| `runningBalance` | `Money` | Balance after this line |
 
 #### Example
 
@@ -437,8 +472,9 @@ getAccountHistory(accountId: string): AccountHistoryEntry[]
 const history = ledger.getAccountHistory("cash");
 
 for (const h of history) {
-  console.log(`${h.date.toLocaleDateString()}: ${h.description}`);
-  console.log(`  DR: ${h.debit.format()} CR: ${h.credit.format()}`);
+  const date = (h.entry.metadata.date ?? h.entry.createdAt).toLocaleDateString();
+  console.log(`${date}: ${h.entry.metadata.description}`);
+  console.log(`  ${h.line.type}: ${h.line.amount.format()}`);
   console.log(`  Balance: ${h.runningBalance.format()}`);
 }
 ```
@@ -468,7 +504,7 @@ getSummary(): LedgerSummary
 
 ### verify() {#verify}
 
-Verifies the integrity of the ledger's hash chain.
+Verifies the hash chain, the entry numbers, the void links, and that every account balance follows from the journal.
 
 ```typescript
 verify(): boolean
@@ -476,7 +512,7 @@ verify(): boolean
 
 #### Returns
 
-`boolean` - `true` if hash chain is valid
+`boolean` - `true` if everything matches
 
 #### How It Works
 
@@ -484,7 +520,9 @@ Each journal entry contains:
 - `hash` - SHA-256 hash of the entry content
 - `previousHash` - Hash of the previous entry
 
-This creates an immutable chain where tampering with any entry breaks the chain.
+Changing any entry breaks the chain. The hash of a reversing entry also covers the ID of the entry it voids.
+
+The hashes use no secret, so this does not detect a ledger that was rewritten completely or lost its newest entries. Account settings are not covered either. See [Tamper Evidence](../guides/tamper-evidence.md).
 
 #### Example
 
@@ -503,12 +541,12 @@ if (!isValid) {
 Creates a serializable snapshot of the entire ledger.
 
 ```typescript
-snapshot(): LedgerSnapshot
+snapshot(): DoubleEntrySnapshot
 ```
 
 #### Returns
 
-`LedgerSnapshot` - JSON-serializable ledger state
+`DoubleEntrySnapshot` - JSON-serializable ledger state
 
 #### Example
 
@@ -528,18 +566,20 @@ fs.writeFileSync("ledger-backup.json", json);
 Restores a ledger from a snapshot.
 
 ```typescript
-static fromSnapshot(snapshot: LedgerSnapshot): DoubleEntryLedger
+static fromSnapshot(snapshot: DoubleEntrySnapshot): DoubleEntryLedger
 ```
 
 #### Parameters
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `snapshot` | `LedgerSnapshot` | Previously saved snapshot |
+| `snapshot` | `DoubleEntrySnapshot` | Previously saved snapshot |
 
 #### Returns
 
 `DoubleEntryLedger` - Restored ledger
+
+Throws if the snapshot does not verify, so there is no need to call `verify()` again.
 
 #### Example
 
@@ -550,9 +590,6 @@ const backup = JSON.parse(json);
 
 // Restore ledger
 const ledger = DoubleEntryLedger.fromSnapshot(backup);
-
-// Verify integrity after restore
-console.log(ledger.verify()); // true
 ```
 
 ---

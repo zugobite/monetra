@@ -1,9 +1,23 @@
 import { Money } from "./Money";
-import { CurrencyMismatchError, InsufficientFundsError } from "../errors";
+import { CurrencyMismatchError, InvalidPrecisionError } from "../errors";
 
+/**
+ * Two amounts can only be combined when their minor units mean the same thing.
+ *
+ * The code alone does not guarantee that. USDC has 6 decimals on Ethereum and
+ * 18 on BNB Chain, so adding their minor units would be off by a factor of 10^12.
+ *
+ * @throws {CurrencyMismatchError} If the currency codes differ.
+ * @throws {InvalidPrecisionError} If the codes match but the decimals differ.
+ */
 export function assertSameCurrency(a: Money, b: Money): void {
   if (a.currency.code !== b.currency.code) {
     throw new CurrencyMismatchError(a.currency.code, b.currency.code);
+  }
+  if (a.currency.decimals !== b.currency.decimals) {
+    throw new InvalidPrecisionError(
+      `Cannot combine ${a.currency.code} amounts with ${a.currency.decimals} and ${b.currency.decimals} decimals`,
+    );
   }
 }
 

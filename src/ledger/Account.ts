@@ -1,8 +1,9 @@
 import { Money } from "../money/Money";
 import { Currency } from "../currency/Currency";
+import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 
 /**
- * Standard account types following GAAP classification.
+ * Standard account types.
  * Each type has a natural balance side (debit or credit).
  */
 export type AccountType =
@@ -37,7 +38,7 @@ export interface AccountConfig {
   id: string;
   /** Human-readable account name */
   name: string;
-  /** Account type following GAAP classification */
+  /** Account type, which sets the normal balance side */
   type: AccountType;
   /** Currency for this account */
   currency: string | Currency;
@@ -53,10 +54,32 @@ export interface AccountConfig {
   metadata?: Record<string, unknown>;
 }
 
+/** Accounts that belong to a DoubleEntryLedger. Only the ledger posts to them. */
+const ledgerAccounts = new WeakSet<Account>();
+
+/** @internal */
+export function attachToLedger(account: Account): void {
+  ledgerAccounts.add(account);
+}
+
+/**
+ * Posts to an account on behalf of the ledger that owns it.
+ * @internal
+ */
+export function postToAccount(
+  account: Account,
+  type: "debit" | "credit",
+  amount: Money,
+): void {
+  const side = type === "debit" ? "debits" : "credits";
+  account["validateCurrency"](amount);
+  account[side] = account[side].add(amount);
+}
+
 /**
  * Represents a ledger account in double-entry bookkeeping.
  *
- * Accounts follow GAAP classification with natural balance sides:
+ * Each account type has a natural balance side:
  * - Assets & Expenses: Increase with debits, decrease with credits
  * - Liabilities, Equity & Revenue: Increase with credits, decrease with debits
  *
@@ -90,6 +113,11 @@ export class Account {
   private credits: Money;
 
   constructor(config: AccountConfig) {
+    if (!Account.getClassificationForType(config.type)) {
+      throw new InvalidArgumentError(
+        `Unknown account type "${String(config.type)}"`,
+      );
+    }
     this.id = config.id;
     this.name = config.name;
     this.type = config.type;
@@ -192,21 +220,30 @@ export class Account {
   }
 
   /**
-   * Records a debit to this account.
-   * @internal Used by DoubleEntryLedger - not meant for direct use.
+   * Records a debit to a standalone account.
+   *
+   * @throws {InvalidArgumentError} If the account belongs to a ledger. Money
+   * moves there only through a balanced `ledger.post()`.
    */
   debit(amount: Money): void {
-    this.validateCurrency(amount);
-    this.debits = this.debits.add(amount);
+    this.assertStandalone();
+    postToAccount(this, "debit", amount);
   }
 
   /**
-   * Records a credit to this account.
-   * @internal Used by DoubleEntryLedger - not meant for direct use.
+   * Records a credit to a standalone account. See {@link Account.debit}.
    */
   credit(amount: Money): void {
-    this.validateCurrency(amount);
-    this.credits = this.credits.add(amount);
+    this.assertStandalone();
+    postToAccount(this, "credit", amount);
+  }
+
+  private assertStandalone(): void {
+    if (ledgerAccounts.has(this)) {
+      throw new InvalidArgumentError(
+        `Account "${this.id}" belongs to a ledger. Use ledger.post() instead`,
+      );
+    }
   }
 
   /**

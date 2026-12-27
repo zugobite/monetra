@@ -1,6 +1,6 @@
 # Double-Entry Bookkeeping
 
-Monetra includes a complete GAAP-compliant double-entry bookkeeping system, purpose-built for fintech applications in small to medium businesses.
+Monetra includes double-entry bookkeeping for fintech applications in small to medium businesses. Every entry must balance before it posts, and posted entries are corrected by reversal. It provides [period closing, financial statements and approval rules](../guides/compliance.md). Whether your books follow GAAP, IFRS or another standard also depends on what you post.
 
 ## Why Double-Entry?
 
@@ -86,16 +86,19 @@ Monetra provides ready-made templates for common business types:
 ```typescript
 import { DoubleEntryLedger, ChartOfAccountsTemplates } from "monetra";
 
-const ledger = new DoubleEntryLedger("USD");
+// Pick one template per ledger. Account IDs such as "cash" repeat across them.
 
 // Small business (30+ accounts)
-ledger.createAccounts(ChartOfAccountsTemplates.smallBusiness("USD"));
+const smb = new DoubleEntryLedger("USD");
+smb.createAccounts(ChartOfAccountsTemplates.smallBusiness("USD"));
 
 // E-commerce (adds Stripe, PayPal, shipping accounts)
-ledger.createAccounts(ChartOfAccountsTemplates.ecommerce("USD"));
+const shop = new DoubleEntryLedger("USD");
+shop.createAccounts(ChartOfAccountsTemplates.ecommerce("USD"));
 
 // SaaS (adds deferred revenue, subscription accounts)
-ledger.createAccounts(ChartOfAccountsTemplates.saas("USD"));
+const saas = new DoubleEntryLedger("USD");
+saas.createAccounts(ChartOfAccountsTemplates.saas("USD"));
 ```
 
 ## Recording Transactions
@@ -269,6 +272,8 @@ if (!isValid) {
   console.error("⚠️ Ledger integrity compromised! Data may have been tampered with.");
 }
 ```
+
+This does not detect a ledger that was rewritten completely or lost its newest entries, or changed account settings. See [Tamper Evidence](../guides/tamper-evidence.md).
 
 ## Backup and Restore
 

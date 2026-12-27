@@ -40,10 +40,10 @@ const REWARDS = defineToken({
 
 // Now use it like any currency
 const points = money(5000, REWARDS);
-console.log(points.format()); // "5,000 ★"
+console.log(points.format()); // "★5,000"
 
 const bonus = points.add(500);
-console.log(bonus.format()); // "5,500 ★"
+console.log(bonus.format()); // "★5,500"
 ```
 
 ---
@@ -63,7 +63,7 @@ const token = defineToken({
 
 // Token is automatically registered and ready to use
 const balance = money("100.12345678", "MYTOKEN");
-console.log(balance.format()); // "100.12345678 MTK"
+console.log(balance.format()); // "MTK100.12345678"
 ```
 
 ### Full Token Definition
@@ -119,23 +119,23 @@ import { ETH, BTC, USDC, USDT, money } from "monetra";
 
 // Ethereum (18 decimals)
 const ethBalance = money("2.5", ETH);
-console.log(ethBalance.format()); // "2.50 Ξ"
+console.log(ethBalance.format()); // "Ξ 2.500000000000000000"
 console.log(ETH.decimals); // 18
 console.log(ETH.symbol); // "Ξ"
 
 // Bitcoin (8 decimals)
 const btcBalance = money("0.00100000", BTC);
-console.log(btcBalance.format()); // "0.00100000 ₿"
+console.log(btcBalance.format()); // "₿ 0.00100000"
 console.log(BTC.decimals); // 8
 
 // USDC (6 decimals - typical for stablecoins)
 const usdcBalance = money("1000.50", USDC);
-console.log(usdcBalance.format()); // "1,000.50 USDC"
+console.log(usdcBalance.format()); // "USDC1,000.500000"
 console.log(USDC.decimals); // 6
 
 // Tether (6 decimals)
 const usdtBalance = money("500.00", USDT);
-console.log(usdtBalance.format()); // "500.00 ₮"
+console.log(usdtBalance.format()); // "₮500.000000"
 console.log(USDT.decimals); // 6
 ```
 
@@ -175,7 +175,7 @@ const AVAX = defineToken({
 });
 
 const solBalance = money("100.5", SOL);
-console.log(solBalance.format()); // "100.50 ◎"
+console.log(solBalance.format()); // "◎ 100.500000000"
 ```
 
 ### Stablecoins
@@ -235,10 +235,10 @@ const POINTS = defineToken({
 });
 
 const goldBalance = money(10000, GOLD);
-console.log(goldBalance.format()); // "10,000 G"
+console.log(goldBalance.format()); // "G10,000"
 
 const pointsBalance = money("125.50", POINTS);
-console.log(pointsBalance.format()); // "125.50 pts"
+console.log(pointsBalance.format()); // "pts125.50"
 ```
 
 ### Commodities
@@ -265,8 +265,8 @@ const XAG = defineToken({
 const goldHolding = money("10.5000", XAU);
 const silverHolding = money("500.2500", XAG);
 
-console.log(goldHolding.format()); // "10.5000 oz Au"
-console.log(silverHolding.format()); // "500.2500 oz Ag"
+console.log(goldHolding.format()); // "oz Au 10.5000"
+console.log(silverHolding.format()); // "oz Ag 500.2500"
 ```
 
 ---
@@ -305,7 +305,7 @@ function fromWei(weiAmount: bigint): Money {
 
 const weiBalance = 1500000000000000000n; // 1.5 ETH in wei
 const ethBalance = fromWei(weiBalance);
-console.log(ethBalance.format()); // "1.50 Ξ"
+console.log(ethBalance.format()); // "Ξ 1.500000000000000000"
 ```
 
 ### Precision Conversions
@@ -322,7 +322,7 @@ const converter = new Converter("USD", {
 // $1000 worth of ETH
 const usdAmount = money("1000.00", "USD");
 const ethAmount = converter.convert(usdAmount, ETH);
-console.log(ethAmount.format()); // "0.30 Ξ"
+console.log(ethAmount.format()); // "Ξ 0.300000000000000000"
 
 // Note: Precision is handled automatically
 // ETH has 18 decimals, USD has 2, USDC has 6
@@ -741,7 +741,7 @@ function fromGwei(gwei: number): Money {
 
 // Usage
 const gasPrice = fromGwei(50); // 50 gwei
-console.log(gasPrice.format()); // "0.000000050 Ξ"
+console.log(gasPrice.format()); // "Ξ 0.000000050000000000"
 ```
 
 ### 4. Use Type-Safe Token References
@@ -762,6 +762,6 @@ function getBalance(token: SupportedToken): Money {
 
 ## Next Steps
 
-- **[Currency API](../api/currency.md)** - Full currency/token API reference
+- **[Currency API](../core/currency.md)** - Full currency/token API reference
 - **[Formatting Guide](./formatting.md)** - Display token values
 - **[Error Handling](./error-handling.md)** - Handle token errors

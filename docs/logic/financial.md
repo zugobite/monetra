@@ -30,6 +30,8 @@ Monetra provides financial calculation functions for compound interest, loan amo
   - [paybackPeriodUneven()](#paybackperioduneven)
 - [Asset Management](#asset-management)
   - [straightLineDepreciation()](#straightlinedepreciation)
+  - [Other depreciation methods](#other-depreciation)
+- [Revenue Recognition](../guides/compliance.md#revenue-recognition)
 - [Options](#options)
   - [optionPayoff()](#optionpayoff)
   - [optionProfit()](#optionprofit)
@@ -129,9 +131,9 @@ const daily = futureValue(principal, {
 });
 
 console.log("Yearly:   ", yearly.format()); // "$19,671.51"
-console.log("Quarterly:", quarterly.format()); // "$19,931.62"
+console.log("Quarterly:", quarterly.format()); // "$20,015.97"
 console.log("Monthly:  ", monthly.format()); // "$20,096.61"
-console.log("Daily:    ", daily.format()); // "$20,137.53"
+console.log("Daily:    ", daily.format()); // "$20,136.18"
 ```
 
 </details>
@@ -355,7 +357,7 @@ const needed = presentValue(target, {
   rate: 0.06, // 6% expected return
   years: 20,
 });
-console.log(needed.format()); // "$31,180.47"
+console.log(needed.format()); // "$30,209.61"
 
 // If you want $1,000,000 at retirement in 30 years...
 const million = money("1000000.00", "USD");
@@ -427,7 +429,7 @@ const accruedInterest = simpleInterest(bondPrincipal, {
   rate: Rate.percent(4.5),
   years: 91 / 365, // 91 days between payments
 });
-console.log(accruedInterest.format()); // "$112.47"
+console.log(accruedInterest.format()); // "$112.19"
 ```
 
 </details>
@@ -464,7 +466,13 @@ function simpleInterestTotal(
 <summary><strong>TypeScript</strong></summary>
 
 ```typescript
-import { Money, Rate, simpleInterestTotal } from "monetra";
+import {
+  futureValue,
+  Money,
+  Rate,
+  simpleInterest,
+  simpleInterestTotal,
+} from "monetra";
 
 const principal = Money.fromMajor("1000.00", "USD");
 const rate = Rate.percent(5);
@@ -694,7 +702,7 @@ interface LoanScheduleEntry {
 <summary><strong>TypeScript</strong></summary>
 
 ```typescript
-import { money, loan } from "monetra";
+import { loan, money, Money } from "monetra";
 
 // Generate amortization schedule for $10,000 loan at 5% for 12 months
 const schedule = loan({
@@ -1214,8 +1222,8 @@ import { money, currentYield } from "monetra";
 const coupon = money("50.00", "USD");
 const price = money("980.00", "USD");
 
-const yield = currentYield(coupon, price);
-console.log(`Current Yield: ${(yield * 100).toFixed(2)}%`); // "Current Yield: 5.10%"
+const bondYield = currentYield(coupon, price);
+console.log(`Current Yield: ${(bondYield * 100).toFixed(2)}%`); // "Current Yield: 5.10%"
 ```
 
 ### npv() {#npv}
@@ -1255,7 +1263,7 @@ const cashFlows = [
 
 // NPV at 10% discount rate
 const netPV = npv(0.1, cashFlows);
-console.log(`NPV: ${netPV.format()}`); // "NPV: $26,373.42"
+console.log(`NPV: ${netPV.format()}`); // "NPV: $27,104.46"
 
 // If NPV > 0, the investment is expected to be profitable
 if (netPV.isPositive()) {
@@ -1267,9 +1275,9 @@ const npv8 = npv(0.08, cashFlows);
 const npv12 = npv(0.12, cashFlows);
 const npv15 = npv(0.15, cashFlows);
 
-console.log(`NPV at 8%:  ${npv8.format()}`); // "$35,487.12"
-console.log(`NPV at 12%: ${npv12.format()}`); // "$18,159.74"
-console.log(`NPV at 15%: ${npv15.format()}`); // "$8,234.92"
+console.log(`NPV at 8%:  ${npv8.format()}`); // "$34,231.44"
+console.log(`NPV at 12%: ${npv12.format()}`); // "$20,554.05"
+console.log(`NPV at 15%: ${npv15.format()}`); // "$11,682.77"
 ```
 
 </details>
@@ -1365,7 +1373,7 @@ const cashFlows = [
 ];
 
 const internalRate = irr(cashFlows);
-console.log(`IRR: ${(internalRate * 100).toFixed(2)}%`); // "IRR: 21.04%"
+console.log(`IRR: ${(internalRate * 100).toFixed(2)}%`); // "IRR: 19.59%"
 
 // Verify: NPV at IRR should be approximately 0
 const verification = npv(internalRate, cashFlows);
@@ -1530,7 +1538,7 @@ const scenarios = [
 ];
 
 if (validateScenarios(scenarios)) {
-  console.log(expectedReturn(scenarios)); // 0.04
+  console.log(expectedReturn(scenarios).toFixed(2)); // "0.04"
 }
 ```
 
@@ -1649,6 +1657,8 @@ Calculates straight-line depreciation for an asset.
 **Formula:**
 - Annual Depreciation = $\frac{Cost - Salvage Value}{Useful Life}$
 - Book Value at Year N = $Cost - (Annual Depreciation \times N)$
+
+The annual amount is rounded to the currency's minor unit, and the final year takes the remainder. The book value at the end of the useful life is always exactly the salvage value. For example, $100 over three years is $33.33, $33.33 and $33.34.
 
 ```typescript
 function straightLineDepreciation(options: {
@@ -2164,7 +2174,30 @@ console.log(monthly.toString());       // "1%"
 
 // Compound factor
 const factor = Rate.percent(10).compoundFactor(2);
-console.log(factor);                   // 1.21 (1.10^2)
+console.log(factor.toFixed(4));        // "1.2100" (1.10^2)
+```
+
+### Other depreciation methods {#other-depreciation}
+
+| Function | Method |
+| --- | --- |
+| `decliningBalanceDepreciation({ cost, salvageValue, usefulLife, factor, switchToStraightLine })` | A fixed share of the remaining book value. `factor` defaults to 2 (double-declining). Changes to straight-line once that is larger, unless `switchToStraightLine` is `false` |
+| `sumOfYearsDigitsDepreciation({ cost, salvageValue, usefulLife })` | 5/15, 4/15, 3/15 and so on for a life of 5 years |
+| `unitsOfProductionDepreciation({ cost, salvageValue, totalUnits, unitsPerPeriod })` | By use instead of time |
+
+Each returns one `{ period, depreciation, bookValue }` per period. The book value never drops below the salvage value.
+
+```typescript
+import { decliningBalanceDepreciation, money } from "monetra";
+
+const schedule = decliningBalanceDepreciation({
+  cost: money("10000.00", "USD"),
+  salvageValue: money("1000.00", "USD"),
+  usefulLife: 5,
+});
+
+console.log(schedule.map((row) => row.depreciation.format()).join(", "));
+// "$4,000.00, $2,400.00, $1,440.00, $864.00, $296.00"
 ```
 
 ---
@@ -2235,6 +2268,6 @@ function calculateMortgage(principalStr: string, rate: number, years: number) {
 
 ## Next Steps
 
-- **[Currency & Tokens](./currency.md)** - Custom currencies and crypto
+- **[Currency & Tokens](../core/currency.md)** - Custom currencies and crypto
 - **[Best Practices](../best-practices.md)** - Production patterns
 - **[Allocation Guide](../guides/allocation.md)** - Splitting payments
