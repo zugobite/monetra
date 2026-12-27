@@ -50,8 +50,65 @@ describe("Financial - Depreciation", () => {
     expect(schedule[1].depreciation.format()).toBe("$33.33");
     expect(schedule[1].bookValue.format()).toBe("$33.34");
     
-    expect(schedule[2].depreciation.format()).toBe("$33.33");
-    expect(schedule[2].bookValue.format()).toBe("$0.01"); // 100 - 99.99
+    // The final year takes the leftover cent
+    expect(schedule[2].depreciation.format()).toBe("$33.34");
+    expect(schedule[2].bookValue.format()).toBe("$0.00");
+  });
+
+  it("should end on the salvage value and depreciate the full amount", () => {
+    const salvageValue = Money.fromMajor("123.45", USD);
+
+    for (const rounding of Object.values(RoundingMode)) {
+      for (const usefulLife of [1, 2.5, 3, 7, 11, 39]) {
+        for (const amount of ["123.45", "500.00", "9999.99"]) {
+          const cost = Money.fromMajor(amount, USD);
+          const result = straightLineDepreciation({
+            cost,
+            salvageValue,
+            usefulLife,
+            rounding,
+          });
+          const schedule = result.schedule();
+          const total = schedule.reduce(
+            (sum, row) => sum.add(row.depreciation),
+            Money.zero(USD),
+          );
+
+          expect(total.equals(cost.subtract(salvageValue))).toBe(true);
+          expect(schedule.at(-1)!.bookValue.equals(salvageValue)).toBe(true);
+          expect(schedule.some((r) => r.depreciation.isNegative())).toBe(false);
+          expect(result.bookValueAtYear(usefulLife).equals(salvageValue)).toBe(true);
+          expect(result.bookValueAtYear(usefulLife + 10).equals(salvageValue)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("should stop at the salvage value when it is reached early", () => {
+    // 6 cents over 10 years rounds up to 1 cent a year
+    const result = straightLineDepreciation({
+      cost: Money.fromMajor("1.06", USD),
+      salvageValue: Money.fromMajor("1.00", USD),
+      usefulLife: 10,
+    });
+
+    expect(result.annualDepreciation.format()).toBe("$0.01");
+    expect(result.schedule().map((row) => row.depreciation.minor)).toEqual([
+      1n, 1n, 1n, 1n, 1n, 1n, 0n, 0n, 0n, 0n,
+    ]);
+    expect(result.bookValueAtYear(8).format()).toBe("$1.00");
+  });
+
+  it("should only settle the remainder once the useful life is over", () => {
+    const result = straightLineDepreciation({
+      cost: Money.fromMajor("100.00", USD),
+      salvageValue: Money.zero(USD),
+      usefulLife: 3,
+    });
+
+    expect(result.bookValueAtYear(2).format()).toBe("$33.34");
+    expect(result.bookValueAtYear(2.99).format()).toBe("$0.34");
+    expect(result.bookValueAtYear(3).format()).toBe("$0.00");
   });
 
   it("should clamp book value to salvage value when rounding causes overshoot", () => {

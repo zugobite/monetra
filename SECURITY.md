@@ -6,6 +6,7 @@ The following versions of Monetra are currently supported with security updates:
 
 | Version | Supported          |
 | ------- | ------------------ |
+| 3.x.x   | :white_check_mark: |
 | 2.x.x   | :white_check_mark: |
 | 1.x.x   | :white_check_mark: |
 | 0.x.x   | :x:                |
@@ -34,8 +35,21 @@ Since Monetra is a financial library handling monetary calculations, we consider
 - **Silent Rounding**: Any operation that loses precision without explicit user consent or proper rounding mode specification.
 - **Currency Mismatch**: Any operation that allows arithmetic between different currencies without throwing `CurrencyMismatchError`.
 - **Overflow/Underflow**: Any operation that results in incorrect values due to integer limits (though BigInt mitigates this, implementation bugs are possible).
-- **Ledger Tampering**: Any way to modify ledger entries or bypass hash chain verification in the `Ledger` class.
+- **Ledger Tampering**: Any way to modify entries in memory, or to change a stored snapshot without detection, in `Ledger` or `DoubleEntryLedger`, beyond the limits listed under [Ledger integrity](#ledger-integrity).
 - **Allocation Discrepancy**: Any allocation that doesn't sum exactly to the original amount (penny loss/gain).
+
+Each item has tests that try to break it, in [`tests/security`](tests/security). Run them with `pnpm test:security`.
+
+### Ledger Integrity
+
+The ledgers are tamper-**evident**, not tamper-**proof**. The hash chain uses no secret, so it detects edits by someone who does not also recalculate the hashes. On its own it does not detect:
+
+- a complete rewrite of the ledger with every hash recalculated
+- the newest entries being cut off, with the balance adjusted to match
+- changes to account settings in a `DoubleEntryLedger` (name, type, active flag and so on)
+- in entries written by 2.3.0, a changed link between a reversal and the entry it voids
+
+If your threat model includes someone with write access to your storage, sign stored snapshots with `sealLedger()` and keep the latest checksum elsewhere. [Tamper Evidence](docs/guides/tamper-evidence.md) has the full table and a tested example.
 
 ### Out of Scope
 
@@ -43,6 +57,7 @@ The following are **not** considered security vulnerabilities:
 
 - Floating-point precision issues when using `Money.fromFloat()` (documented behavior with explicit warning)
 - Performance issues or denial of service via large inputs
+- Code running in the same process that replaces the hash function or reaches private fields
 - Issues in development dependencies that don't affect production builds
 
 ## Security Best Practices
@@ -51,8 +66,9 @@ When using Monetra in your application:
 
 1. **Always specify rounding modes** explicitly for division and percentage operations.
 2. **Validate currency codes** before creating Money objects from user input.
-3. **Use the Ledger's `verify()` method** before trusting restored snapshots.
-4. **Keep Monetra updated** to receive the latest security patches.
+3. **Restore snapshots with `fromSnapshot()`**, which verifies them and throws if they do not match.
+4. **Sign stored snapshots** with `sealLedger()` and keep the latest checksum elsewhere, if others can write to your storage.
+5. **Keep Monetra updated** to receive the latest security patches.
 
 ## Acknowledgments
 

@@ -67,6 +67,11 @@ export function divide(
   divisor: string | number,
   rounding?: RoundingMode,
 ): bigint {
+  // An empty divisor counts as zero.
+  if (typeof divisor === "string" && divisor.trim() === "") {
+    throw new Error("Division by zero");
+  }
+
   const { numerator, denominator } = parseMultiplier(divisor);
 
   // result = amount / (numerator / denominator)
@@ -92,21 +97,27 @@ function parseMultiplier(multiplier: string | number): {
   numerator: bigint;
   denominator: bigint;
 } {
-  const s = multiplier.toString();
-
-  // Check for scientific notation
-  if (/[eE]/.test(s)) {
-    throw new Error("Scientific notation not supported");
+  // Safe integers are already exact minor-unit factors. `2` and `3` never
+  // need a decimal string. Values outside the safe range fall through so
+  // scientific notation still throws.
+  if (typeof multiplier === "number" && Number.isSafeInteger(multiplier)) {
+    return { numerator: BigInt(multiplier), denominator: 1n };
   }
 
-  const parts = s.split(".");
-  if (parts.length > 2) {
+  const s =
+    typeof multiplier === "string" ? multiplier.trim() : multiplier.toString();
+
+  // `\d+\.?\d*` would take quadratic time on a long run of digits
+  if (/^[+-]?(\d+(\.\d*)?|\.\d+)[eE]/.test(s)) {
+    throw new Error("Scientific notation not supported");
+  }
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s)) {
     throw new Error("Invalid number format");
   }
 
-  const integerPart = parts[0];
-  const fractionalPart = parts[1] || "";
-
+  const dot = s.indexOf(".");
+  const integerPart = dot === -1 ? s : s.slice(0, dot);
+  const fractionalPart = dot === -1 ? "" : s.slice(dot + 1);
   const denominator = 10n ** BigInt(fractionalPart.length);
   const numerator = BigInt(integerPart + fractionalPart);
 

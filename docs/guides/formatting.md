@@ -32,7 +32,7 @@ const yen = money("123456", "JPY");
 console.log(yen.format()); // "¥123,456"
 
 const euro = money("1234.56", "EUR");
-console.log(euro.format()); // "€1,234.56"
+console.log(euro.format()); // "1.234,56 €"
 ```
 
 ### Format Signature
@@ -58,11 +58,11 @@ const amount = money("1234567.89", "USD");
 
 // Different locales
 console.log(amount.format({ locale: "en-US" })); // "$1,234,567.89"
-console.log(amount.format({ locale: "en-GB" })); // "US$1,234,567.89"
+console.log(amount.format({ locale: "en-GB" })); // "$1,234,567.89"
 console.log(amount.format({ locale: "de-DE" })); // "1.234.567,89 $"
 console.log(amount.format({ locale: "fr-FR" })); // "1 234 567,89 $US"
 console.log(amount.format({ locale: "ja-JP" })); // "$1,234,567.89"
-console.log(amount.format({ locale: "ar-SA" })); // "١٬٢٣٤٬٥٦٧٫٨٩ US$"
+console.log(amount.format({ locale: "ar-SA" })); // "١٬٢٣٤٬٥٦٧٫٨٩ $"
 
 // Euro with different locales
 const euro = money("1234.56", "EUR");
@@ -176,7 +176,7 @@ import { money, Money } from "monetra";
 
 // Parse from string (major units)
 const a = money("10.50", "USD"); // $10.50
-const b = money("1,234.56", "USD"); // Note: May not work with commas
+// money("1,234.56", "USD") throws: thousand separators are not accepted
 
 // Use Money.fromMajor for explicit parsing
 const c = Money.fromMajor("10.50", "USD"); // $10.50
@@ -193,7 +193,7 @@ function parseUserInput(input: string, currency: string): Money {
 }
 
 console.log(parseUserInput("$1,234.56", "USD").format()); // "$1,234.56"
-console.log(parseUserInput("€ 999,99", "EUR").format()); // Note: Careful with EU format!
+// Careful: "€ 999,99" would become 99999.00 here. Use locale-aware parsing instead.
 ```
 
 ### Locale-Aware Parsing
@@ -734,4 +734,4 @@ console.log(formatAccounting(money("-1234.56", "USD"))); // "($1,234.56)"
 
 - **[Allocation Guide](./allocation.md)** - Splitting money
 - **[Custom Tokens](./custom-tokens.md)** - Define custom currencies
-- **[API Reference](../api/money.md)** - Full Money API
+- **[API Reference](../core/money.md)** - Full Money API

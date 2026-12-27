@@ -43,8 +43,7 @@ npm install monetra
 ### Basic Usage
 
 ```typescript
-// CommonJS
-const { money, Money, Ledger, RoundingMode } = require("monetra");
+// CommonJS: const { money, Money, Ledger, RoundingMode } = require("monetra");
 
 // ESM
 import { money, Money, Ledger, RoundingMode } from "monetra";
@@ -147,11 +146,11 @@ import express, { Request, Response, NextFunction } from "express";
 import {
   money,
   Money,
-  Ledger,
   Converter,
   RoundingMode,
   MonetraError,
 } from "monetra";
+import { WalletLedger } from "./walletLedger"; // see wallet-ledger.md
 import {
   moneyMiddleware,
   monetraErrorHandler,
@@ -163,14 +162,11 @@ app.use(express.json());
 app.use(moneyMiddleware());
 
 // In-memory ledger (use database in production)
-const ledger = new Ledger({ currency: "USD" });
+const ledger = new WalletLedger("USD");
 
 // Exchange rates
-const converter = new Converter("USD", {
-  EUR: 0.92,
-  GBP: 0.79,
-  JPY: 149.5,
-});
+const rates: Record<string, number> = { USD: 1, EUR: 0.92, GBP: 0.79, JPY: 149.5 };
+const converter = new Converter("USD", rates);
 
 // ====================
 // Account Endpoints
@@ -292,7 +288,7 @@ app.post("/api/convert", (req, res, next) => {
     res.json({
       from: serializeMoney(source),
       to: serializeMoney(result),
-      rate: converter.getRate(from, to),
+      rate: rates[to] / rates[from],
     });
   } catch (error) {
     next(error);
@@ -846,7 +842,8 @@ export default router;
 ```typescript
 // jobs/paymentProcessor.ts
 import Bull from "bull";
-import { money, Money, Ledger, RoundingMode } from "monetra";
+import { money, Money } from "monetra";
+import { WalletLedger } from "./walletLedger"; // see wallet-ledger.md
 
 interface PaymentJob {
   paymentId: string;
@@ -861,7 +858,7 @@ const paymentQueue = new Bull<PaymentJob>("payment-processing", {
 });
 
 // Ledger for tracking
-const ledger = new Ledger({ currency: "USD" });
+const ledger = new WalletLedger("USD");
 
 // Process payments
 paymentQueue.process(async (job) => {
@@ -883,8 +880,7 @@ paymentQueue.process(async (job) => {
         break;
 
       case "fee":
-        ledger.debit(accountId, amount, `Fee: ${paymentId}`);
-        ledger.credit("platform_fees", amount, `Fee from ${accountId}`);
+        ledger.transfer(accountId, "platform_fees", amount, `Fee: ${paymentId}`);
         break;
     }
 
@@ -929,11 +925,12 @@ await queuePayment("pay_123", "user_456", money("100.00", "USD"), "payout");
 ```typescript
 // jobs/billingJob.ts
 import cron from "node-cron";
-import { money, Money, Ledger, RoundingMode } from "monetra";
+import { money, Money } from "monetra";
 import { PrismaClient } from "@prisma/client";
+import { WalletLedger } from "./walletLedger"; // see wallet-ledger.md
 
 const prisma = new PrismaClient();
-const ledger = new Ledger({ currency: "USD" });
+const ledger = new WalletLedger("USD");
 
 interface Subscription {
   id: string;
@@ -969,9 +966,13 @@ async function processBilling() {
     try {
       const amount = Money.fromMinor(sub.priceMinor, sub.currency);
 
-      // Charge the subscription
-      ledger.credit("revenue", amount, `Subscription ${sub.id}`);
-      ledger.debit(`user:${sub.userId}`, amount, `Subscription charge`);
+      // Charge the user's wallet. Throws InsufficientFundsError if it is short.
+      ledger.transfer(
+        `user:${sub.userId}`,
+        "revenue",
+        amount,
+        `Subscription ${sub.id}`
+      );
 
       // Update next billing date
       const nextDate = new Date(sub.nextBillingDate);
@@ -1077,13 +1078,15 @@ message ConvertResponse {
 // services/grpcServer.ts
 import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
-import { money, Money, Ledger, Converter } from "monetra";
+import { money, Money, Converter } from "monetra";
+import { WalletLedger } from "./walletLedger"; // see wallet-ledger.md
 
 const packageDefinition = protoLoader.loadSync("proto/money.proto");
 const proto = grpc.loadPackageDefinition(packageDefinition) as any;
 
-const ledger = new Ledger({ currency: "USD" });
-const converter = new Converter("USD", { EUR: 0.92, GBP: 0.79 });
+const ledger = new WalletLedger("USD");
+const rates: Record<string, number> = { USD: 1, EUR: 0.92, GBP: 0.79 };
+const converter = new Converter("USD", rates);
 
 function serializeMoney(m: Money) {
   return {
@@ -1145,10 +1148,8 @@ const moneyService = {
       callback(null, {
         from: serializeMoney(from),
         to: serializeMoney(to),
-        rate: converter.getRate(
-          call.request.from_currency,
-          call.request.to_currency
-        ),
+        rate:
+          rates[call.request.to_currency] / rates[call.request.from_currency],
       });
     } catch (error) {
       callback(error);
@@ -1188,6 +1189,7 @@ import {
   presentValue,
   pmt,
   loan,
+  totalInterestFromSchedule,
 } from "monetra";
 
 const program = new Command();
@@ -1242,18 +1244,22 @@ program
   .option("-c, --currency <currency>", "Currency code", "USD")
   .action((principal, rate, years, options) => {
     const principalMoney = money(principal, options.currency);
-    const monthlyRate = parseFloat(rate) / 100 / 12;
     const months = parseInt(years) * 12;
+    const terms = {
+      principal: principalMoney,
+      annualRate: parseFloat(rate) / 100,
+      periods: months,
+    };
 
-    const payment = pmt(principalMoney, monthlyRate, months);
-    const schedule = loan(principalMoney, monthlyRate, months);
+    const payment = pmt(terms);
+    const interest = totalInterestFromSchedule(loan(terms));
 
     console.log(`Principal: ${principalMoney.format()}`);
     console.log(`Interest Rate: ${rate}% annual`);
     console.log(`Term: ${years} years (${months} months)`);
     console.log(`Monthly Payment: ${payment.format()}`);
-    console.log(`Total Interest: ${schedule.totalInterest.format()}`);
-    console.log(`Total Payment: ${schedule.totalPayment.format()}`);
+    console.log(`Total Interest: ${interest.format()}`);
+    console.log(`Total Payment: ${principalMoney.add(interest).format()}`);
   });
 
 // Future value calculation
@@ -1263,11 +1269,11 @@ program
   .option("-c, --currency <currency>", "Currency code", "USD")
   .action((principal, rate, periods, options) => {
     const principalMoney = money(principal, options.currency);
-    const fv = futureValue(
-      principalMoney,
-      parseFloat(rate) / 100,
-      parseInt(periods)
-    );
+    const fv = futureValue(principalMoney, {
+      rate: parseFloat(rate) / 100,
+      years: parseInt(periods),
+      compoundingPerYear: 1, // One compounding step per period
+    });
 
     console.log(`Principal: ${principalMoney.format()}`);
     console.log(`Rate: ${rate}% per period`);

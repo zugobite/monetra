@@ -1,5 +1,6 @@
 import { TokenDefinition } from "./types";
 import { registerCurrency } from "../currency/registry";
+import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 
 /**
  * Defines a custom token that can be used with Money.
@@ -30,6 +31,10 @@ export function defineToken(definition: {
   if (!definition.symbol) throw new Error("Token definition requires a symbol");
   if (definition.decimals === undefined)
     throw new Error("Token definition requires decimals");
+  if (!Number.isInteger(definition.decimals) || definition.decimals < 0)
+    throw new InvalidArgumentError(
+      "Token decimals must be a non-negative integer",
+    );
 
   const token: TokenDefinition = {
     code: definition.code.toUpperCase(),

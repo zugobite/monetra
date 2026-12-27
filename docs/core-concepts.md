@@ -28,7 +28,7 @@ The foundation that handles monetary values using integer arithmetic (BigInt). I
 ### Financial Mathematics Module
 Pre-built financial calculations that work seamlessly with Money objects. All formulas are precision-tested and follow standard financial conventions.
 
-**Key exports:** `futureValue()`, `presentValue()`, `pmt()`, `loan()`, `npv()`, `irr()`, depreciation functions
+**Key exports:** `futureValue()`, `presentValue()`, `pmt()`, `loan()`, `npv()`, `irr()`, `expectedReturn()`, `paybackPeriod()`, `paybackPeriodUneven()`, `remainingBalance()`, depreciation functions
 
 ### Ledger Module
 Transaction tracking system with append-only design and cryptographic verification. Supports double-entry bookkeeping and async operations.
@@ -43,7 +43,7 @@ Locale-aware formatting and parsing with customizable templates.
 ### Converter Module
 Multi-currency operations with exchange rate management.
 
-**Key exports:** `Converter`, `MoneyBag`
+**Key exports:** `Converter`, `crossRate`, `MoneyBag`
 
 Each module can be imported from the main package or via subpath exports for optimal tree-shaking:
 
@@ -364,20 +364,22 @@ console.log(taxCeil.format()); // "$0.88"
 ```typescript
 import { money, RoundingMode } from "monetra";
 
-// With HALF_UP, 0.5 always rounds up → bias towards larger values
-// With HALF_EVEN, 0.5 rounds to nearest even → balanced over many operations
+// With HALF_UP, a half cent always rounds up → bias towards larger values
+// With HALF_EVEN, it rounds to the nearest even cent → balanced over many operations
 
-const amounts = ["1.5", "2.5", "3.5", "4.5", "5.5"];
+const amounts = ["0.01", "0.03", "0.05", "0.07"]; // Exact halves: 0.5¢, 1.5¢, 2.5¢, 3.5¢
 
 let sumUp = money("0", "USD");
 let sumEven = money("0", "USD");
 
 for (const amt of amounts) {
-  // Simulating rounding of intermediate calculations
   const m = money(amt, "USD");
-  sumUp = sumUp.add(Money.fromMinor(Math.round(Number(m.minor) * 1), "USD"));
-  // HALF_EVEN would alternate between rounding up and down for .5 cases
+  sumUp = sumUp.add(m.multiply("0.5", { rounding: RoundingMode.HALF_UP }));
+  sumEven = sumEven.add(m.multiply("0.5", { rounding: RoundingMode.HALF_EVEN }));
 }
+
+console.log(sumUp.format()); // "$0.10"
+console.log(sumEven.format()); // "$0.08", the exact total
 
 // Over millions of transactions, HALF_EVEN produces less bias
 ```
@@ -426,7 +428,7 @@ try {
   const result = money("10.505", "USD");
 } catch (error) {
   if (error instanceof InvalidPrecisionError) {
-    console.log("Precision issue:", error.decimals, "vs", error.maxDecimals);
+    console.log("Precision issue:", error.message);
   } else if (error instanceof CurrencyMismatchError) {
     console.log("Currency issue:", error.expected, "vs", error.received);
   }
@@ -451,6 +453,6 @@ try {
 
 ## Next Steps
 
-- **[Money API Reference](./api/money.md)** - Complete API documentation
+- **[Money API Reference](./core/money.md)** - Complete API documentation
 - **[Allocation & Splitting](./guides/allocation.md)** - Distribute money without losing cents
 - **[Rounding Guide](./guides/formatting.md)** - Deep dive into formatting options

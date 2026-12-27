@@ -2,9 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -13,17 +16,19 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [18.x, 20.x, 22.x]
+        # The dev tools need Node 22.18 or newer. The package itself supports 18
+        # and up, which the package job below checks.
+        node-version: [22.x, 24.x]
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: "pnpm"
@@ -37,22 +42,26 @@ jobs:
       - name: Run tests
         run: pnpm test
 
-  build:
-    name: Build
+  package:
+    name: Package (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
     needs: test
 
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x, 22.x, 24.x]
+
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - name: Setup Node.js for the build
+        uses: actions/setup-node@v7
         with:
-          node-version: 20.x
+          node-version: 24.x
           cache: "pnpm"
 
       - name: Install dependencies
@@ -61,8 +70,10 @@ jobs:
       - name: Build package
         run: pnpm run build
 
-      - name: Verify build output
-        run: |
-          test -f dist/index.js
-          test -f dist/index.mjs
-          test -f dist/index.d.ts
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Test the built package
+        run: node --disallow-code-generation-from-strings scripts/smoke.mjs

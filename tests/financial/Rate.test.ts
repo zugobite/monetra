@@ -106,4 +106,8 @@ describe("Financial - Rate", () => {
         expect(json.percent).toBeCloseTo(7, 12);
         expect(json.decimal).toBeCloseTo(0.07, 12);
     });
+
+    it("does not return a rate for division by zero", () => {
+        expect(() => Rate.percent(5).divide(0)).toThrow(/Division by zero/);
+    });
 });

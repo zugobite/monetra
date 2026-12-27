@@ -7,7 +7,9 @@ const config = {
   testRunner: "vitest",
   plugins: ["@stryker-mutator/vitest-runner"],
   coverageAnalysis: "perTest",
-  tsconfigFile: "tsconfig.json",
+  // Stryker rewrites this file with a compiler API that TypeScript 7 dropped.
+  // Vitest does not need the rewrite, so point it at a file that is not there.
+  tsconfigFile: "tsconfig.stryker-unused.json",
   mutate: [
     "src/**/*.ts",
     "!src/index.ts",

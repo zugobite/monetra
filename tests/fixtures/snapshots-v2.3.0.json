@@ -1,0 +1,191 @@
+{
+  "ledger": {
+    "version": 2,
+    "entries": [
+      {
+        "id": "f744177d-d7b5-42e7-bae1-809ce958fb5d",
+        "money": {
+          "amount": "10000",
+          "currency": "USD",
+          "precision": 2
+        },
+        "metadata": {
+          "type": "credit",
+          "reference": "INV-1",
+          "tags": [
+            "a",
+            "b"
+          ],
+          "timestamp": "2026-01-05T10:00:00.000Z"
+        },
+        "createdAt": "2026-12-27T12:08:19.467Z",
+        "previousHash": null,
+        "hash": "243ccf9bfca5c890d6533a4a245abc48039cc3d459df156ecc601312574f2398"
+      },
+      {
+        "id": "c8d8e960-f34f-478b-930e-23c2ede5b0a9",
+        "money": {
+          "amount": "-2550",
+          "currency": "USD",
+          "precision": 2
+        },
+        "metadata": {
+          "type": "debit",
+          "description": "Fee \"x\"\nline two",
+          "timestamp": "2026-12-27T12:08:19.467Z"
+        },
+        "createdAt": "2026-12-27T12:08:19.467Z",
+        "previousHash": "243ccf9bfca5c890d6533a4a245abc48039cc3d459df156ecc601312574f2398",
+        "hash": "ef1dd5a7b2f336c1698c99447d2b2366093130ab417857951c0ef743039b3a9a"
+      }
+    ],
+    "balance": {
+      "amount": "7450",
+      "currency": "USD",
+      "precision": 2
+    },
+    "currency": "USD",
+    "createdAt": "2026-12-27T12:08:19.468Z",
+    "checksum": "6eb14e74d3b31e59f08a577021718aa31f07f2a475fcbff3dd5eb9559d229adf"
+  },
+  "doubleEntry": {
+    "version": 1,
+    "accounts": [
+      {
+        "id": "cash",
+        "name": "Cash",
+        "type": "asset",
+        "currency": "USD",
+        "isActive": true,
+        "metadata": {},
+        "debits": "{\"amount\":\"54000\",\"currency\":\"USD\",\"precision\":2}",
+        "credits": "{\"amount\":\"4000\",\"currency\":\"USD\",\"precision\":2}"
+      },
+      {
+        "id": "revenue",
+        "name": "Revenue",
+        "type": "revenue",
+        "currency": "USD",
+        "isActive": true,
+        "metadata": {},
+        "debits": "{\"amount\":\"4000\",\"currency\":\"USD\",\"precision\":2}",
+        "credits": "{\"amount\":\"54000\",\"currency\":\"USD\",\"precision\":2}"
+      }
+    ],
+    "journalEntries": [
+      {
+        "id": "e7ff0c50-7074-4cc5-8acd-60ce0448e4a8",
+        "entryNumber": 1,
+        "lines": [
+          {
+            "accountId": "cash",
+            "amount": {
+              "amount": "50000",
+              "currency": "USD",
+              "precision": 2
+            },
+            "type": "debit",
+            "memo": "m"
+          },
+          {
+            "accountId": "revenue",
+            "amount": {
+              "amount": "50000",
+              "currency": "USD",
+              "precision": 2
+            },
+            "type": "credit"
+          }
+        ],
+        "metadata": {
+          "description": "Sale",
+          "date": "2026-01-05T10:00:00.000Z"
+        },
+        "createdAt": "2026-12-27T12:08:19.467Z",
+        "previousHash": null,
+        "isPosted": true,
+        "isVoided": false,
+        "hash": "5cafada6ee0567cdea6e35ccaca7d7eb5a26428fe12cddee18de799611caf250"
+      },
+      {
+        "id": "1a9951d8-1d38-4347-a2ea-c546554a0ae9",
+        "entryNumber": 2,
+        "lines": [
+          {
+            "accountId": "cash",
+            "amount": {
+              "amount": "4000",
+              "currency": "USD",
+              "precision": 2
+            },
+            "type": "debit",
+            "memo": "m"
+          },
+          {
+            "accountId": "revenue",
+            "amount": {
+              "amount": "4000",
+              "currency": "USD",
+              "precision": 2
+            },
+            "type": "credit"
+          }
+        ],
+        "metadata": {
+          "description": "Wrong",
+          "date": "2026-01-05T10:00:00.000Z"
+        },
+        "createdAt": "2026-12-27T12:08:19.467Z",
+        "previousHash": "5cafada6ee0567cdea6e35ccaca7d7eb5a26428fe12cddee18de799611caf250",
+        "isPosted": true,
+        "isVoided": true,
+        "hash": "b1f7e09fb61a25f674201d936235a22961db388a2f8afa58b5163d7168c5a604",
+        "voidedBy": "7fb5fb4e-bcf8-49bd-af84-8034976ca8b5"
+      },
+      {
+        "id": "7fb5fb4e-bcf8-49bd-af84-8034976ca8b5",
+        "entryNumber": 3,
+        "lines": [
+          {
+            "accountId": "cash",
+            "amount": {
+              "amount": "4000",
+              "currency": "USD",
+              "precision": 2
+            },
+            "type": "credit",
+            "memo": "Reversal: m"
+          },
+          {
+            "accountId": "revenue",
+            "amount": {
+              "amount": "4000",
+              "currency": "USD",
+              "precision": 2
+            },
+            "type": "debit",
+            "memo": "Reversal:"
+          }
+        ],
+        "metadata": {
+          "description": "VOID: Wrong - typo",
+          "tags": [
+            "void",
+            "reversal"
+          ],
+          "date": "2026-12-27T12:08:19.468Z"
+        },
+        "createdAt": "2026-12-27T12:08:19.468Z",
+        "previousHash": "b1f7e09fb61a25f674201d936235a22961db388a2f8afa58b5163d7168c5a604",
+        "isPosted": true,
+        "isVoided": false,
+        "hash": "e7ed38111726f6c5acd365923b2ab792ee95c0662477b9f574a7e5e694226464",
+        "voids": "1a9951d8-1d38-4347-a2ea-c546554a0ae9"
+      }
+    ],
+    "nextEntryNumber": 4,
+    "currency": "USD",
+    "createdAt": "2026-12-27T12:08:19.468Z",
+    "checksum": "83c1ff72d1df30ba7c5295f9b0dfdbac74d47b4a2ef2d627369640d5398861c7"
+  }
+}

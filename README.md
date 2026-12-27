@@ -2,12 +2,12 @@
 
 # Monetra
 
-The TypeScript framework for fintech. Build production-ready financial applications with precision, auditability, and compliance built-in.
+The TypeScript framework for fintech. Build production-ready financial applications with precision, auditability, and compliance controls built in.
 
 [![CI](https://github.com/zugobite/monetra/actions/workflows/ci.yml/badge.svg)](https://github.com/zugobite/monetra/actions/workflows/ci.yml)
-[![Test Coverage](https://img.shields.io/badge/Coverage-99.87%25-brightgreen)](coverage/index.html)
-[![Mutation Score](https://img.shields.io/badge/Mutation_Score-92.09%25-brightgreen)](reports/mutation/mutation.html)
-[![Mathematically Verified](https://img.shields.io/badge/Verified-Property--Based_Tests-purple.svg)](tests/property-based.test.ts)
+[![Test Coverage](https://img.shields.io/badge/Coverage-99.35%25-brightgreen)](coverage/index.html)
+[![Mutation Score](https://img.shields.io/badge/Mutation_Score-89.59%25-brightgreen)](reports/mutation/mutation.html)
+[![Mathematically Verified](https://img.shields.io/badge/Verified-Property--Based_Tests-purple.svg)](tests/money/PropertyBased.test.ts)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-brightgreen.svg)]()
 
 ### Package Information
@@ -24,18 +24,20 @@ The TypeScript framework for fintech. Build production-ready financial applicati
 
 **🎯 Built for SMB Fintech** — Invoice systems, payment processing, expense tracking, and subscription billing with ready-to-use templates.
 
-**📊 True Double-Entry Bookkeeping** — GAAP-compliant ledger with journal entries, trial balance, and chart of accounts templates for SaaS, e-commerce, and small business.
+**📊 True Double-Entry Bookkeeping** — Every entry must balance before it posts, and corrections are made by reversal. Includes a trial balance and chart of accounts templates for SaaS, e-commerce, and small business.
 
-**🔐 Audit-Ready by Default** — SHA-256 hash chain verification on every transaction. Immutable entries with void/reversal patterns. Your auditors will thank you.
+**🏛️ Built for GAAP Reporting** — Close and lock periods, draw up the four financial statements, allocate and recognize revenue under ASC 606, and require a second person to approve entries. See [what is covered and what is not](docs/guides/compliance.md).
+
+**🔐 Audit-Ready by Default** — Every transaction joins a SHA-256 hash chain that exposes later edits. Immutable entries with void/reversal patterns, and signed snapshots. See [what it detects and what it does not](docs/guides/tamper-evidence.md).
 
 **💰 BigInt Precision** — No floating-point surprises. Ever. Store values in minor units with up to 18 decimal places for crypto.
 
-**📦 Zero Dependencies** — No supply chain risks. No transitive vulnerabilities. Just TypeScript.
+**📦 Zero Dependencies** — Nothing else gets installed, so there are no transitive packages to audit. Just TypeScript.
 
 ```typescript
 import { DoubleEntryLedger, ChartOfAccountsTemplates, Money } from "monetra";
 
-// Set up GAAP-compliant books in 3 lines
+// Set up double-entry books in 3 lines
 const ledger = new DoubleEntryLedger("USD");
 ledger.createAccounts(ChartOfAccountsTemplates.smallBusiness("USD"));
 
@@ -77,18 +79,24 @@ Monetra is architected in three distinct layers to ensure separation of concerns
 
 - **`Money`**: Immutable, integer-based monetary value object using `BigInt` to prevent the [`0.1 + 0.2` problem](https://0.30000000000000004.com/).
 - **`Currency`**: ISO 4217 compliance out of the box, with support for custom tokens (crypto/loyalty points).
-- **`Allocation`**: GAAP-compliant splitting algorithms (Distribute value without losing cents).
+- **`Allocation`**: Splitting algorithms whose parts always add up to the original amount.
 
 #### Layer 2: The Logic (Business Intelligence)
 
 - **`Financial`**: Standardized implementation of TVM (Time Value of Money) formulas like `PMT`, `NPV`, `IRR`, and `Loan Amortization`.
 - **`Interest`**: Exact calculation of Compound vs. Simple interest with day-count conventions.
-- **`Depreciation`**: Asset lifecycle management (Straight-line, Declining balance).
+- **`Depreciation`**: Straight-line, declining-balance, sum-of-the-years'-digits, and units of production.
+- **`Revenue recognition`**: Contract price allocation and recognition schedules for ASC 606 and IFRS 15.
+- **`Options`**: Long call and put payoff, profit, and break-even at expiration.
 
 #### Layer 3: The Audit (Compliance & Verification)
 
 - **`Ledger`**: Simple append-only transaction log with hash chain verification.
-- **`DoubleEntryLedger`**: Full GAAP-compliant double-entry bookkeeping with accounts, journal entries, and trial balance.
+- **`DoubleEntryLedger`**: Double-entry bookkeeping with accounts, journal entries, and trial balance. Rejects entries whose debits and credits differ.
+- **`Financial statements`**: Income statement, balance sheet (current and non-current), cash flows (direct and indirect), and changes in equity.
+- **`Period closing`**: Lock finished periods and close the year to retained earnings.
+- **`Posting controls`**: Require an author and a separate approver for every entry.
+- **`Sealed ledgers`**: Snapshots signed with HMAC-SHA-256.
 - **`Account`**: Asset, liability, equity, revenue, and expense accounts with natural balance sides.
 - **`ChartOfAccountsTemplates`**: Ready-made templates for small business, e-commerce, and SaaS.
 - **`Verification`**: Cryptographic hashing of transaction chains to detect data tampering.
@@ -125,14 +133,16 @@ Monetra is more than a money library - it's a complete financial framework desig
 - Loan amortization schedules and payment calculations
 - Present/future value computations
 - Net Present Value (NPV) and Internal Rate of Return (IRR)
-- Depreciation methods (straight-line, declining balance)
-- Bond yield calculations and leverage metrics
+- Depreciation: straight-line, declining-balance, sum-of-the-years'-digits, and units of production
+- Revenue allocation and recognition schedules
+- Bond yield calculations, leverage metrics, profitability ratios (gross, operating, and net margin, ROE, ROA), and liquidity ratios
 
 **Transaction Ledger System**
 
 - Append-only transaction log with hash chain verification
-- Double-entry bookkeeping support
-- Auditable history with cryptographic integrity
+- Double-entry bookkeeping with period closing and four financial statements
+- Author and approval requirements for entries
+- Auditable, tamper-evident history with signed snapshots
 - Account balance tracking and reconciliation
 - Async transaction processing with event handling
 
@@ -140,13 +150,15 @@ Monetra is more than a money library - it's a complete financial framework desig
 
 - Multi-currency support with type-safe operations
 - Currency conversion with rate management
+- Cross rates from quotes against a common currency, including inverted pairs
+- Conversion quotes with percentage fees, flat fees, and bid-ask half-spreads (`convertWithFees`)
 - Historical exchange rate lookups
 - MoneyBag for aggregating different currencies
 - Mix-currency operation protection
 
 **Developer Experience**
 
-- Zero runtime dependencies - no supply chain risks
+- Zero runtime dependencies - no transitive packages to audit
 - Full TypeScript support with strict types
 - Comprehensive error handling with custom error classes
 - Extensive test coverage (>95%) and mutation testing
@@ -171,7 +183,7 @@ Monetra is built for applications that require financial precision:
 
 ### Coming from Dinero.js?
 
-Check out our [Migration Guide](docs/guides/migration-dinero.md) for a smooth transition.
+See the [library comparison](docs/comparison.md#migration-considerations) for side-by-side code and migration notes.
 
 ---
 
@@ -197,24 +209,25 @@ console.log(total.format()); // "$21.98"
 Implement complex financial products without external formulas.
 
 ```typescript
-import { money, pmt, loan } from "monetra";
+import { money, pmt, loan, totalInterestFromSchedule } from "monetra";
 
 // Calculate monthly mortgage payment
 const payment = pmt({
   principal: money("250000", "USD"), // $250k Loan
   annualRate: 0.055, // 5.5% APR
-  years: 30,
+  periods: 360, // 30 years * 12 months
 });
-// result: "$1,419.47"
+console.log(payment.format()); // "$1,419.47"
 
 // Generate the full amortization schedule
 const schedule = loan({
   principal: money("250000", "USD"),
-  rate: 0.055,
-  periods: 360, // 30 years * 12 months
+  annualRate: 0.055,
+  periods: 360,
 });
 
-console.log(`Total Interest: ${schedule.totalInterest.format()}`);
+const interest = totalInterestFromSchedule(schedule);
+console.log(interest.format()); // "$261,011.50"
 ```
 
 ### 3. The Audit: Double-Entry Bookkeeping
@@ -274,11 +287,12 @@ Full documentation is available in the [docs](docs/index.md) directory:
 
 **Guides & Best Practices**
 
+- [Upgrading to 3.0](docs/guides/upgrading-to-3.0.md)
 - [Precise Allocation (Splitting)](docs/guides/allocation.md)
 - [Handling Custom Tokens](docs/guides/custom-tokens.md)
 - [Error Handling Strategies](docs/guides/error-handling.md)
-- [Migrating from Dinero.js](docs/guides/migration-dinero.md)
-- [SMB Integration Examples](docs/examples/smb.md)
+- [Comparison and Migration Notes](docs/comparison.md)
+- [Multi-Account Wallet Ledger](docs/examples/wallet-ledger.md)
 - [Framework Examples (React, Vue, Node)](docs/examples/node.md)
 
 ---
@@ -291,6 +305,9 @@ pnpm test
 
 # Run property-based verification
 pnpm test:property
+
+# Run the security and tamper tests
+pnpm test:security
 
 # Run coverage report
 pnpm test:coverage
@@ -313,7 +330,7 @@ Please review our [Code of Conduct](CODE_OF_CONDUCT.md) before contributing.
 
 ## Security
 
-Report security vulnerabilities according to our [Security Policy](SECURITY.md).
+Report security vulnerabilities according to our [Security Policy](SECURITY.md). [Tamper Evidence](docs/guides/tamper-evidence.md) explains what the ledgers detect, what they do not, and how that is tested.
 
 ---
 

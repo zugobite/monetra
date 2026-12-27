@@ -68,4 +68,14 @@ describe("Financial - Leverage Ratios", () => {
     const debtInEur = Money.fromMajor("200000", EUR);
     expect(() => debtToEquity(debtInEur, equity)).toThrow();
   });
+
+  it("collapses minor units that differ only past 2^53 into the same ratio", () => {
+    const one = Money.fromMinor(1n, USD);
+    const exact = Money.fromMinor(2n ** 53n, USD);
+    const neighbor = Money.fromMinor(2n ** 53n + 1n, USD);
+    expect(debtToEquity(exact, one)).toBe(debtToEquity(neighbor, one));
+    expect(debtToAssets(exact, one)).toBe(debtToAssets(neighbor, one));
+    expect(interestCoverage(exact, one)).toBe(interestCoverage(neighbor, one));
+    expect(equityMultiplier(exact, one)).toBe(equityMultiplier(neighbor, one));
+  });
 });

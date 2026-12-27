@@ -9,11 +9,11 @@ This document describes the TypeScript types used for journal entries in the dou
 - [JournalEntry](#journalentry)
 - [JournalLine](#journalline)
 - [JournalEntryInput](#journalentryinput)
-- [EntryMetadata](#entrymetadata)
+- [JournalMetadata](#journalmetadata)
 - [TrialBalance](#trialbalance)
 - [TrialBalanceEntry](#trialbalanceentry)
 - [AccountHistoryEntry](#accounthistoryentry)
-- [LedgerSnapshot](#ledgersnapshot)
+- [DoubleEntrySnapshot](#doubleentrysnapshot)
 
 ---
 
@@ -30,7 +30,7 @@ interface JournalEntry {
   lines: JournalLine[];
   
   /** Entry metadata (description, date, reference, tags) */
-  metadata: EntryMetadata;
+  metadata: JournalMetadata;
   
   /** SHA-256 hash of entry content */
   hash: string;
@@ -46,6 +46,9 @@ interface JournalEntry {
   
   /** ID of the original entry (if this is a reversing entry) */
   voids?: string;
+  
+  /** Last moment of the period that this entry closes (if it is a closing) */
+  closesThrough?: Date;
 }
 ```
 
@@ -55,12 +58,13 @@ interface JournalEntry {
 |----------|------|-------------|
 | `id` | `string` | Unique entry identifier |
 | `lines` | `JournalLine[]` | Debit and credit lines |
-| `metadata` | `EntryMetadata` | Description, date, reference, tags |
+| `metadata` | `JournalMetadata` | Description, date, reference, tags |
 | `hash` | `string` | SHA-256 hash for integrity verification |
 | `previousHash` | `string \| null` | Previous entry's hash (creates chain) |
 | `isVoided` | `boolean` | Whether entry has been voided |
 | `voidedBy` | `string \| undefined` | ID of reversing entry |
 | `voids` | `string \| undefined` | ID of entry this reverses |
+| `closesThrough` | `Date \| undefined` | End of the period this entry [closes](../guides/compliance.md#closing-a-period) |
 
 ### Example
 
@@ -136,7 +140,7 @@ interface JournalEntryInput {
   lines: JournalLine[];
   
   /** Entry metadata */
-  metadata: EntryMetadata;
+  metadata: JournalMetadata;
 }
 ```
 
@@ -158,12 +162,12 @@ ledger.post({
 
 ---
 
-## EntryMetadata {#entrymetadata}
+## JournalMetadata {#journalmetadata}
 
 Metadata attached to a journal entry.
 
 ```typescript
-interface EntryMetadata {
+interface JournalMetadata {
   /** Human-readable entry description */
   description: string;
   
@@ -190,7 +194,7 @@ interface EntryMetadata {
 ### Example
 
 ```typescript
-const metadata: EntryMetadata = {
+const metadata: JournalMetadata = {
   description: "Monthly rent payment",
   date: new Date("2026-02-01"),
   reference: "CHK-5678",
@@ -218,8 +222,11 @@ interface TrialBalance {
   /** Whether the ledger is balanced (debits = credits) */
   isBalanced: boolean;
   
-  /** When this report was generated */
-  generatedAt: Date;
+  /** Requested cut-off date, or when the report was generated */
+  asOf: Date;
+  
+  /** Currency of the report */
+  currency: string;
 }
 ```
 
@@ -298,22 +305,13 @@ A single entry in an account's transaction history.
 
 ```typescript
 interface AccountHistoryEntry {
-  /** Journal entry ID */
-  entryId: string;
+  /** Journal entry the line belongs to */
+  entry: JournalEntry;
   
-  /** Entry date */
-  date: Date;
+  /** The line posted to this account */
+  line: JournalLine;
   
-  /** Entry description */
-  description: string;
-  
-  /** Debit amount (or zero) */
-  debit: Money;
-  
-  /** Credit amount (or zero) */
-  credit: Money;
-  
-  /** Running balance after this entry */
+  /** Balance after this line, on the account's normal side */
   runningBalance: Money;
 }
 ```
@@ -323,50 +321,69 @@ interface AccountHistoryEntry {
 ```typescript
 const history = ledger.getAccountHistory("cash");
 
-console.log("Date       | Description          | Debit    | Credit   | Balance");
-console.log("-----------|----------------------|----------|----------|----------");
+console.log("Date      | Description          | Debit      | Credit     | Balance");
+console.log("----------|----------------------|------------|------------|------------");
 
 for (const h of history) {
-  const date = h.date.toLocaleDateString();
-  const desc = h.description.substring(0, 20).padEnd(20);
-  const dr = h.debit.format().padStart(8);
-  const cr = h.credit.format().padStart(8);
-  const bal = h.runningBalance.format().padStart(10);
+  const date = (h.entry.metadata.date ?? h.entry.createdAt).toLocaleDateString();
+  const desc = h.entry.metadata.description.substring(0, 20).padEnd(20);
+  const amount = h.line.amount.format();
+  const dr = (h.line.type === "debit" ? amount : "").padStart(10);
+  const cr = (h.line.type === "credit" ? amount : "").padStart(10);
+  const bal = h.runningBalance.format().padStart(11);
   console.log(`${date} | ${desc} | ${dr} | ${cr} | ${bal}`);
 }
 ```
 
 Output:
 ```
-Date       | Description          | Debit    | Credit   | Balance
------------|----------------------|----------|----------|----------
-2/1/2026   | Opening balance       | $10,000  |    $0.00 |  $10,000
-2/5/2026   | Cash sale - Inv #10   |    $500  |    $0.00 |  $10,500
-2/10/2026  | Rent payment          |    $0.00 |  $2,000  |   $8,500
+Date      | Description          | Debit      | Credit     | Balance
+----------|----------------------|------------|------------|------------
+2/1/2026  | Opening balance      | $10,000.00 |            |  $10,000.00
+2/5/2026  | Cash sale - Inv #10  |    $500.00 |            |  $10,500.00
+2/10/2026 | Rent payment         |            |  $2,000.00 |   $8,500.00
 ```
 
 ---
 
-## LedgerSnapshot {#ledgersnapshot}
+## DoubleEntrySnapshot {#doubleentrysnapshot}
 
 Serializable snapshot of the entire ledger state.
 
 ```typescript
-interface LedgerSnapshot {
+interface DoubleEntrySnapshot {
+  /** Snapshot format version */
+  version: number;
+  
+  /** All accounts, with debit and credit totals as decimal strings */
+  accounts: Array<{
+    id: string;
+    name: string;
+    type: string;
+    currency: string;
+    description?: string;
+    parentId?: string;
+    accountNumber?: string;
+    isActive: boolean;
+    metadata: Record<string, unknown>;
+    debits: string;
+    credits: string;
+  }>;
+  
+  /** All journal entries */
+  journalEntries: JournalEntry[];
+  
+  /** Number the next entry will get */
+  nextEntryNumber: number;
+  
   /** Ledger currency */
   currency: string;
   
-  /** All accounts with their configurations */
-  accounts: AccountSnapshot[];
-  
-  /** All journal entries */
-  entries: JournalEntrySnapshot[];
-  
   /** Snapshot timestamp */
-  createdAt: string; // ISO 8601
+  createdAt: Date;
   
-  /** Monetra version that created this snapshot */
-  version: string;
+  /** Hash of the last journal entry */
+  checksum: string;
 }
 ```
 
@@ -401,11 +418,11 @@ import {
   JournalEntry,
   JournalLine,
   JournalEntryInput,
-  EntryMetadata,
+  JournalMetadata,
   TrialBalance,
   TrialBalanceEntry,
   AccountHistoryEntry,
-  LedgerSnapshot,
+  DoubleEntrySnapshot,
   AccountType,
 } from "monetra";
 ```

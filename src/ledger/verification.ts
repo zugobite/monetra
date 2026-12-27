@@ -1,64 +1,16 @@
 import { Entry } from "./types";
+import { sha256, sha256Sync } from "../platform/crypto";
 
 /**
- * SHA-256 hash function that works in both Node.js and browsers.
+ * Entries recorded with this version hash a fixed field string.
+ * Older entries omit `hashVersion` and still hash JSON.
+ */
+export const LEDGER_HASH_VERSION = 2;
+
+/**
+ * Set by {@link setHashFunction}. Replaces SHA-256 everywhere when present.
  */
 let hashFunction: ((data: string) => string | Promise<string>) | null = null;
-
-/**
- * Initializes the hash function based on the environment.
- * Uses Node.js crypto if available, falls back to SubtleCrypto for browsers.
- */
-function getHashFunction(): (data: string) => string | Promise<string> {
-  if (hashFunction) return hashFunction;
-
-  // Private escape hatch for tests to force the SubtleCrypto path.
-  // This does not affect normal usage unless explicitly set.
-  const disableNodeCrypto =
-    (globalThis as unknown as { __MONETRA_DISABLE_NODE_CRYPTO__?: boolean })
-      .__MONETRA_DISABLE_NODE_CRYPTO__ === true;
-
-  // Try Node.js crypto first
-  if (!disableNodeCrypto && typeof globalThis !== "undefined") {
-    try {
-      // Dynamic import to avoid bundler issues
-      const nodeCrypto = require("crypto");
-      if (nodeCrypto && nodeCrypto.createHash) {
-        hashFunction = (data: string): string => {
-          return nodeCrypto.createHash("sha256").update(data).digest("hex");
-        };
-        return hashFunction;
-      }
-    } catch {
-      // Node crypto not available
-    }
-  }
-
-  // Fall back to SubtleCrypto (browser)
-  if (
-    typeof globalThis !== "undefined" &&
-    globalThis.crypto &&
-    globalThis.crypto.subtle
-  ) {
-    hashFunction = async (data: string): Promise<string> => {
-      const encoder = new TextEncoder();
-      const dataBuffer = encoder.encode(data);
-      const hashBuffer = await globalThis.crypto.subtle.digest(
-        "SHA-256",
-        dataBuffer,
-      );
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
-    };
-    return hashFunction;
-  }
-
-  // No crypto available
-  throw new Error(
-    "No cryptographic hash function available. " +
-      "Ensure you are running in Node.js or a browser with SubtleCrypto support.",
-  );
-}
 
 /**
  * Allows injecting a custom hash function for testing or special environments.
@@ -92,26 +44,32 @@ function serialize(data: unknown): string {
 
 /**
  * Generates a SHA-256 hash of the provided data.
- * Works in both Node.js and browser environments.
  *
  * @param data - The data to hash.
- * @returns The hash as a hex string (sync in Node.js, may be async in browser).
+ * @returns The hash as a hex string. In browsers this is a promise, because
+ * it uses SubtleCrypto.
  */
 export function generateHash(data: unknown): string | Promise<string> {
-  const serialized = serialize(data);
-  const fn = getHashFunction();
-  return fn(serialized);
+  return hashSerialized(serialize(data));
 }
 
 /**
- * Synchronous version of generateHash for environments that support it.
- * Throws if only async hashing is available (browser without await).
+ * Synchronous version of generateHash. Works in Node.js and browsers.
  *
  * @param data - The data to hash.
  * @returns The hash as a hex string.
+ * @throws {Error} If an asynchronous function was injected with setHashFunction.
  */
 export function generateHashSync(data: unknown): string {
-  const result = generateHash(data);
+  return hashSerializedSync(serialize(data));
+}
+
+function hashSerialized(serialized: string): string | Promise<string> {
+  return (hashFunction ?? sha256)(serialized);
+}
+
+function hashSerializedSync(serialized: string): string {
+  const result = (hashFunction ?? sha256Sync)(serialized);
   if (result instanceof Promise) {
     throw new Error(
       "Synchronous hashing not available in this environment. " +
@@ -119,6 +77,242 @@ export function generateHashSync(data: unknown): string {
     );
   }
   return result;
+}
+
+function moneyCode(currency: { code: string } | string): string {
+  return typeof currency === "string" ? currency : currency.code;
+}
+
+function encodeString(value: string): string {
+  if (
+    value.includes("\\") ||
+    value.includes('"') ||
+    value.includes("\n") ||
+    value.includes("\r")
+  ) {
+    return JSON.stringify(value);
+  }
+  return `"${value}"`;
+}
+
+/**
+ * Encodes a metadata value the way it reads after a JSON round trip, with
+ * object keys sorted. A date hashes like its ISO string and a Money like its
+ * `toJSON()`, so a ledger restored from stored JSON still verifies.
+ */
+function encodeField(value: unknown): string {
+  if (typeof value === "string") return encodeString(value);
+  if (typeof value === "bigint") return encodeString(value.toString());
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value) ?? "null";
+  }
+  const toJSON = (value as { toJSON?: unknown }).toJSON;
+  if (typeof toJSON === "function") {
+    return encodeField(toJSON.call(value));
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(encodeField).join(",")}]`;
+  }
+  const record = value as Record<string, unknown>;
+  const fields = Object.keys(record)
+    .filter((key) => isEncodable(record[key]))
+    .sort()
+    .map((key) => `${encodeString(key)}:${encodeField(record[key])}`);
+  return `{${fields.join(",")}}`;
+}
+
+/** JSON drops these from an object, so the hash leaves them out too. */
+function isEncodable(value: unknown): boolean {
+  return (
+    value !== undefined &&
+    typeof value !== "function" &&
+    typeof value !== "symbol"
+  );
+}
+
+function canonicalMetadata(metadata: object): string {
+  const record = metadata as Record<string, unknown>;
+  const keys = Object.keys(record).sort();
+  let out = "";
+  for (const key of keys) {
+    const value = record[key];
+    if (!isEncodable(value)) continue;
+    out += encodeField(key);
+    out += "=";
+    out += encodeField(value);
+    out += "\n";
+  }
+  return out;
+}
+
+/**
+ * Canonical preimage for a simple ledger entry. Does not include `hash`.
+ */
+export function canonicalLedgerEntry(entry: {
+  id: string;
+  money: { minor: bigint; currency: { code: string } | string };
+  metadata: object;
+  createdAt: Date;
+  previousHash: string | null;
+}): string {
+  return (
+    encodeString(entry.id) +
+    "\n" +
+    entry.money.minor.toString() +
+    " " +
+    moneyCode(entry.money.currency) +
+    "\n" +
+    canonicalMetadata(entry.metadata) +
+    entry.createdAt.toISOString() +
+    "\n" +
+    (entry.previousHash ?? "")
+  );
+}
+
+/**
+ * Canonical preimage for a double-entry journal entry. Does not include `hash`.
+ * Free text is quoted and the line count is written out, so text that contains
+ * line breaks cannot pass for another line.
+ * Void flags that are applied after posting must be passed as they were hashed
+ * (`isPosted` true, `isVoided` false). An entry that reverses another one ends
+ * with the ID of that entry, and one that closes a period with its last moment.
+ */
+export function canonicalJournalEntry(entry: {
+  id: string;
+  entryNumber: number;
+  lines: ReadonlyArray<{
+    accountId: string;
+    amount: { minor: bigint; currency: { code: string } | string };
+    type: string;
+    memo?: string;
+  }>;
+  metadata: object;
+  createdAt: Date;
+  previousHash: string | null;
+  isPosted: boolean;
+  isVoided: boolean;
+  voids?: string;
+  closesThrough?: Date;
+}): string {
+  let lines = String(entry.lines.length) + "\n";
+  for (const line of entry.lines) {
+    lines += encodeString(line.accountId);
+    lines += "\n";
+    lines += line.amount.minor.toString();
+    lines += " ";
+    lines += moneyCode(line.amount.currency);
+    lines += "\n";
+    lines += encodeString(line.type);
+    lines += "\n";
+    lines += line.memo === undefined ? "" : encodeString(line.memo);
+    lines += "\n";
+  }
+  return (
+    encodeString(entry.id) +
+    "\n" +
+    String(entry.entryNumber) +
+    "\n" +
+    lines +
+    canonicalMetadata(entry.metadata) +
+    entry.createdAt.toISOString() +
+    "\n" +
+    (entry.previousHash ?? "") +
+    "\n" +
+    (entry.isPosted ? "1" : "0") +
+    (entry.isVoided ? "1" : "0") +
+    (entry.voids === undefined ? "" : "\n" + encodeString(entry.voids)) +
+    (entry.closesThrough === undefined
+      ? ""
+      : "\ncloses " + entry.closesThrough.toISOString())
+  );
+}
+
+export function ledgerEntryHash(entry: {
+  id: string;
+  money: { minor: bigint; currency: { code: string } | string };
+  metadata: object;
+  createdAt: Date;
+  previousHash: string | null;
+}): string | Promise<string> {
+  return hashSerialized(canonicalLedgerEntry(entry));
+}
+
+export function ledgerEntryHashSync(entry: {
+  id: string;
+  money: { minor: bigint; currency: { code: string } | string };
+  metadata: object;
+  createdAt: Date;
+  previousHash: string | null;
+}): string {
+  return hashSerializedSync(canonicalLedgerEntry(entry));
+}
+
+export function journalEntryHashSync(entry: {
+  id: string;
+  entryNumber: number;
+  lines: ReadonlyArray<{
+    accountId: string;
+    amount: { minor: bigint; currency: { code: string } | string };
+    type: string;
+    memo?: string;
+  }>;
+  metadata: object;
+  createdAt: Date;
+  previousHash: string | null;
+  isPosted: boolean;
+  isVoided: boolean;
+  voids?: string;
+  closesThrough?: Date;
+}): string {
+  return hashSerializedSync(canonicalJournalEntry(entry));
+}
+
+export function journalEntryHash(entry: {
+  id: string;
+  entryNumber: number;
+  lines: ReadonlyArray<{
+    accountId: string;
+    amount: { minor: bigint; currency: { code: string } | string };
+    type: string;
+    memo?: string;
+  }>;
+  metadata: object;
+  createdAt: Date;
+  previousHash: string | null;
+  isPosted: boolean;
+  isVoided: boolean;
+  voids?: string;
+  closesThrough?: Date;
+}): string | Promise<string> {
+  return hashSerialized(canonicalJournalEntry(entry));
+}
+
+/**
+ * Checksum for a ledger with no entries. Non-empty ledgers reuse the last
+ * entry hash instead of hashing the history again.
+ */
+export function emptyLedgerChecksum(): string | Promise<string> {
+  return hashSerialized("ledger:empty");
+}
+
+export function emptyLedgerChecksumSync(): string {
+  return hashSerializedSync("ledger:empty");
+}
+
+function storedLedgerHashSync(entry: Entry): string {
+  if (entry.hashVersion === LEDGER_HASH_VERSION) {
+    return ledgerEntryHashSync(entry);
+  }
+  const { hash: _hash, hashVersion: _version, ...content } = entry;
+  return generateHashSync(content);
+}
+
+async function storedLedgerHash(entry: Entry): Promise<string> {
+  if (entry.hashVersion === LEDGER_HASH_VERSION) {
+    return ledgerEntryHash(entry);
+  }
+  const { hash: _hash, hashVersion: _version, ...content } = entry;
+  return generateHash(content);
 }
 
 /**
@@ -141,10 +335,9 @@ export async function verifyChain(entries: Entry[]): Promise<boolean> {
     }
 
     // Check integrity of current entry
-    const { hash, ...content } = entry;
-    const calculatedHash = await generateHash(content);
+    const calculatedHash = await storedLedgerHash(entry);
 
-    if (hash !== calculatedHash) return false;
+    if (entry.hash !== calculatedHash) return false;
   }
   return true;
 }
@@ -166,10 +359,9 @@ export function verifyChainSync(entries: Entry[]): boolean {
       if (entry.previousHash !== null) return false;
     }
 
-    const { hash, ...content } = entry;
-    const calculatedHash = generateHashSync(content);
+    const calculatedHash = storedLedgerHashSync(entry);
 
-    if (hash !== calculatedHash) return false;
+    if (entry.hash !== calculatedHash) return false;
   }
   return true;
 }

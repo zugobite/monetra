@@ -1,7 +1,14 @@
 #!/usr/bin/env node
 
 import { execSync } from "child_process";
-import { writeFileSync, readFileSync, existsSync } from "fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "fs";
+import { tmpdir } from "os";
 import { join } from "path";
 
 const RESULTS_FILE = join(process.cwd(), "benchmarks", "history.json");
@@ -19,50 +26,35 @@ function runBenchmarks() {
   console.log("🚀 Running performance benchmarks...");
 
   try {
-    const output = execSync("npx vitest bench --run", {
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+    let report;
+    const outputDir = mkdtempSync(join(tmpdir(), "monetra-bench-"));
+    const outputFile = join(outputDir, "results.json");
+    try {
+      execSync(
+        `pnpm exec vitest bench --reporter=json --outputFile="${outputFile}"`,
+        { stdio: ["ignore", "ignore", "inherit"] },
+      );
+      report = JSON.parse(readFileSync(outputFile, "utf8"));
+    } finally {
+      rmSync(outputDir, { recursive: true, force: true });
+    }
 
     const result = {
       timestamp: new Date().toISOString(),
       version: getCurrentVersion(),
       nodeVersion: process.version,
-      results: [],
+      results: report.testResults
+        .flatMap((file) => file.assertionResults)
+        .flatMap((test) =>
+          (test.benchmarks ?? []).flatMap((benchmark) =>
+            benchmark.tasks.map((task) => ({
+              name: [...test.ancestorTitles, task.name].join(" - "),
+              hz: task.throughput.mean,
+              mean: task.latency.mean / 1000, // milliseconds to seconds
+            })),
+          ),
+        ),
     };
-
-    // Parse the benchmark output for performance data
-    const lines = output.split("\n");
-    let currentSuite = "";
-
-    for (const line of lines) {
-      // Extract suite names (look for ✓ lines with > indicating test suite)
-      if (line.includes("✓") && line.includes(">")) {
-        const match = line.match(/✓\s+[^>]+>\s+(.+?)\s+\d+ms/);
-        if (match) {
-          currentSuite = match[1].trim();
-        }
-      }
-
-      // Extract benchmark results (look for lines starting with ·)
-      if (line.trim().startsWith("·")) {
-        // Parse the benchmark line: · Name   hz   min   max   mean   ...
-        const match = line.match(
-          /·\s+(.+?)\s+([\d,]+\.?\d*)\s+[\d.]+\s+[\d.]+\s+[\d.]+/
-        );
-        if (match) {
-          const name = match[1].trim();
-          const hzStr = match[2].replace(/,/g, "");
-          const hz = parseFloat(hzStr);
-
-          result.results.push({
-            name: currentSuite ? `${currentSuite} - ${name}` : name,
-            hz: hz || 0,
-            mean: hz > 0 ? 1 / hz : 0,
-          });
-        }
-      }
-    }
 
     // Load existing results
     let history = [];
@@ -108,16 +100,7 @@ function runBenchmarks() {
     });
   } catch (error) {
     console.error("❌ Benchmark failed:", error.message);
-    console.log("\n💡 Falling back to simple benchmark run...");
-
-    // Fallback: just run benchmarks without parsing
-    try {
-      execSync("npx vitest bench --run", { stdio: "inherit" });
-      console.log("✅ Benchmarks completed (no data saved)");
-    } catch (fallbackError) {
-      console.error("❌ Fallback also failed:", fallbackError.message);
-      process.exit(1);
-    }
+    process.exit(1);
   }
 }
 

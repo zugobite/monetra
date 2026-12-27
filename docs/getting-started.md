@@ -540,6 +540,6 @@ For the best TypeScript experience, ensure your `tsconfig.json` includes:
 Now that you have Monetra installed and understand the basics:
 
 - **[Core Concepts](./core-concepts.md)** - Learn about integer arithmetic, currencies, and immutability
-- **[Money API Reference](./api/money.md)** - Complete documentation for the Money class
-- **[Ledger System](./api/ledger.md)** - Build audit-ready transaction logs
+- **[Money API Reference](./core/money.md)** - Complete documentation for the Money class
+- **[Ledger System](./audit/ledger.md)** - Build audit-ready transaction logs
 - **[Best Practices](./best-practices.md)** - Patterns and anti-patterns for production use

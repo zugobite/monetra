@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { defineToken, ETH, BTC, USDC, USDT } from "../../src/tokens/defineToken";
 import { Money } from "../../src/money/Money";
+import { getAllCurrencies } from "../../src/currency/registry";
 
 describe("Tokens - defineToken", () => {
   it("should define a custom token", () => {
@@ -79,5 +80,20 @@ describe("Tokens - defineToken", () => {
     expect(USDT.contractAddress).toBe("0xdac17f958d2ee523a2206206994597c13d831ec7");
     expect(USDT.standard).toBe("ERC-20");
     expect(USDT.coingeckoId).toBe("tether");
+  });
+
+  it("registers __proto__ as a code without changing Object.prototype", () => {
+    const before = Object.getOwnPropertyNames(Object.prototype);
+    const token = defineToken({
+      code: "__proto__",
+      symbol: "P",
+      decimals: 0,
+    });
+    const currencies = getAllCurrencies();
+
+    expect(token.code).toBe("__PROTO__");
+    expect(currencies.__PROTO__?.code).toBe("__PROTO__");
+    expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+    expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(before);
   });
 });

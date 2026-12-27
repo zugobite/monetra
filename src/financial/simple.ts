@@ -1,6 +1,7 @@
 import { Money } from "../money/Money";
 import { Rate } from "./rate";
 import { RoundingMode } from "../rounding/strategies";
+import { multiplyRational, scaleMinor, toRational } from "../money/decimal";
 
 export interface SimpleInterestOptions {
   rate: Rate;
@@ -46,9 +47,15 @@ export function simpleInterest(
   }
 
   // Simple Interest = Principal × Rate × Time
-  const interestMultiplier = rate.toDecimal() * years;
+  const factor = multiplyRational(
+    toRational(rate.toDecimal()),
+    toRational(years),
+  );
 
-  return principal.multiply(interestMultiplier, { rounding });
+  return Money.fromMinor(
+    scaleMinor(principal.minor, factor, rounding),
+    principal.currency,
+  );
 }
 
 /**
@@ -62,6 +69,7 @@ export function simpleInterest(
  *
  * This represents the final amount you would have after earning
  * simple interest on the principal for the specified time period.
+ * It always equals the principal plus `simpleInterest()` for the same options.
  *
  * @param principal - The principal amount as a Money object
  * @param options - Configuration options including rate, years, and rounding
@@ -79,15 +87,9 @@ export function simpleInterestTotal(
   principal: Money,
   options: SimpleInterestOptions,
 ): Money {
-  const { rate, years, rounding = RoundingMode.HALF_EVEN } = options;
-
-  // Handle edge cases
-  if (rate.isZero() || years === 0) {
+  if (options.rate.isZero() || options.years === 0) {
     return principal;
   }
 
-  // Total Amount = Principal × (1 + rate × time)
-  const totalMultiplier = 1 + rate.toDecimal() * years;
-
-  return principal.multiply(totalMultiplier, { rounding });
+  return principal.add(simpleInterest(principal, options));
 }

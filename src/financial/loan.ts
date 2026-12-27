@@ -1,5 +1,13 @@
+import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 import { Money } from "../money/Money";
 import { RoundingMode } from "../rounding/strategies";
+import {
+  computedToRational,
+  divideRational,
+  Rational,
+  scaleMinor,
+  toRational,
+} from "../money/decimal";
 
 export interface LoanScheduleEntry {
   period: number;
@@ -24,10 +32,59 @@ export interface InterestOnlyOptions {
   rounding?: RoundingMode;
 }
 
-/**
- * Calculates loan amortization schedule.
- */
-export function loan(options: LoanOptions): LoanScheduleEntry[] {
+export interface RemainingBalanceOptions {
+  principal: Money;
+  annualRate: number; // e.g., 0.05 for 5%
+  totalPeriods: number; // Total number of payments
+  paymentsMade: number; // Payments already made
+  periodsPerYear?: number; // Default: 12 (monthly)
+  rounding?: RoundingMode;
+}
+
+interface AmortizationState {
+  principal: Money;
+  periods: number;
+  periodicRate: Rational;
+  payment: Money;
+  rounding: RoundingMode;
+}
+
+function assertRateTerms(annualRate: number, periodsPerYear: number): void {
+  if (!Number.isFinite(periodsPerYear) || periodsPerYear <= 0) {
+    throw new InvalidArgumentError(
+      "Periods per year must be a positive number",
+    );
+  }
+  if (!Number.isFinite(annualRate)) {
+    throw new InvalidArgumentError("Annual rate must be a finite number");
+  }
+  if (annualRate / periodsPerYear <= -1) {
+    throw new InvalidArgumentError(
+      "Annual rate must be greater than -100% per period",
+    );
+  }
+}
+
+/** Annual rate over periods per year, kept exact so no residue reaches a cent. */
+function exactPeriodicRate(
+  annualRate: number,
+  periodsPerYear: number,
+): Rational {
+  return divideRational(toRational(annualRate), toRational(periodsPerYear));
+}
+
+function scaleMoney(
+  money: Money,
+  factor: Rational,
+  rounding: RoundingMode,
+): Money {
+  return Money.fromMinor(
+    scaleMinor(money.minor, factor, rounding),
+    money.currency,
+  );
+}
+
+function resolveAmortization(options: LoanOptions): AmortizationState {
   const {
     principal,
     annualRate,
@@ -36,61 +93,164 @@ export function loan(options: LoanOptions): LoanScheduleEntry[] {
     rounding = RoundingMode.HALF_EVEN,
   } = options;
 
-  const periodicRate = annualRate / periodsPerYear;
-  let payment: Money;
+  if (!Number.isInteger(periods) || periods <= 0) {
+    throw new InvalidArgumentError("Periods must be a positive integer");
+  }
+  assertRateTerms(annualRate, periodsPerYear);
 
+  let payment: Money;
   if (annualRate === 0) {
     payment = principal.divide(periods, { rounding });
   } else {
-    // PMT formula: P * (r(1+r)^n) / ((1+r)^n - 1)
-    const r = periodicRate;
-    const n = periods;
-    const numerator = r * Math.pow(1 + r, n);
-    const denominator = Math.pow(1 + r, n) - 1;
-    const pmtMultiplier = numerator / denominator;
-    payment = principal.multiply(pmtMultiplier, { rounding });
+    // PMT formula: P * r / (1 - (1+r)^-n)
+    // expm1/log1p keep the digits that 1 - (1+r)^-n loses when r is tiny.
+    const r = annualRate / periodsPerYear;
+    const multiplier = r / -Math.expm1(-periods * Math.log1p(r));
+    payment = scaleMoney(principal, computedToRational(multiplier), rounding);
   }
 
+  return {
+    principal,
+    periods,
+    periodicRate: exactPeriodicRate(annualRate, periodsPerYear),
+    payment,
+    rounding,
+  };
+}
+
+/**
+ * One period of the rounded amortization used by `loan()`.
+ *
+ * A level payment that was rounded up can clear the balance early. The period
+ * that clears it collects only what is owed, and the periods after it are zero,
+ * so the borrower is never charged more than the principal plus interest.
+ */
+function amortizePeriod(
+  state: AmortizationState,
+  balance: Money,
+  period: number,
+): LoanScheduleEntry {
+  const { principal, periods, periodicRate, payment, rounding } = state;
+
+  const interest = scaleMoney(balance, periodicRate, rounding);
+
+  // If payment < interest (negative amortization), principal payment is negative.
+  // This implementation assumes standard amortization.
+  let principalPayment = payment.subtract(interest);
+  const remaining = balance.subtract(principalPayment);
+  const overshoots = principal.isNegative()
+    ? remaining.isPositive()
+    : remaining.isNegative();
+
+  // The last period also collects whatever rounding left behind.
+  if (overshoots || period === periods) {
+    principalPayment = balance;
+  }
+
+  return {
+    period,
+    payment: interest.add(principalPayment),
+    principal: principalPayment,
+    interest,
+    balance: balance.subtract(principalPayment),
+  };
+}
+
+/**
+ * Calculates loan amortization schedule.
+ *
+ * The principal column always sums to the principal, and no payment is negative.
+ *
+ * @throws {InvalidArgumentError} If the term is not a positive integer, or a
+ * rate option is not usable.
+ */
+export function loan(options: LoanOptions): LoanScheduleEntry[] {
+  const state = resolveAmortization(options);
   const schedule: LoanScheduleEntry[] = [];
-  let balance = principal;
+  let balance = state.principal;
 
-  for (let period = 1; period <= periods; period++) {
-    const interest =
-      annualRate === 0
-        ? Money.zero(principal.currency)
-        : balance.multiply(periodicRate, { rounding });
-
-    let principalPayment = payment.subtract(interest);
-
-    // If payment < interest (negative amortization), principal payment is negative.
-    // This implementation assumes standard amortization.
-
-    balance = balance.subtract(principalPayment);
-
-    // Handle final period rounding adjustment
-    if (period === periods && !balance.isZero()) {
-      const adjustedPrincipal = principalPayment.add(balance);
-      schedule.push({
-        period,
-        payment: interest.add(adjustedPrincipal),
-        principal: adjustedPrincipal,
-        interest,
-        balance: Money.zero(principal.currency),
-      });
-    } else {
-      schedule.push({
-        period,
-        payment,
-        principal: principalPayment,
-        interest,
-        balance: balance.isNegative()
-          ? Money.zero(principal.currency)
-          : balance,
-      });
-    }
+  for (let period = 1; period <= state.periods; period++) {
+    const entry = amortizePeriod(state, balance, period);
+    schedule.push(entry);
+    balance = entry.balance;
   }
 
   return schedule;
+}
+
+/**
+ * Remaining principal after `paymentsMade` payments on a fully amortizing loan.
+ *
+ * The closed form
+ * `P × [(1 + r)^n − (1 + r)^p] / [(1 + r)^n − 1]`
+ * (and `P × (n − p) / n` when `r` is 0) is the unrounded outstanding balance.
+ * `loan()` rounds the level payment once and rounds interest on the running
+ * balance every period, then forces the final balance to zero. Those steps
+ * diverge from the closed form. A zero-interest loan of $100.01 over two
+ * periods is the clear case: half of $100.01 rounds to $50.00, so the closed
+ * form returns $50.00 after one payment, while the schedule balance is $50.01
+ * because the leftover cent stays on the principal until the last period.
+ * The same gap appears with interest. On a $10,000 loan at 5% for 12 months,
+ * the closed form rounds to $9,185.59 after the first payment and the
+ * schedule balance is $9,185.60.
+ *
+ * This function walks that same per-period rounding and returns the balance
+ * `loan()` would publish after `paymentsMade` payments. Zero payments returns
+ * the original principal. The final payment returns zero.
+ *
+ * @param options - Loan terms and how many payments have already been made.
+ * @returns Remaining principal as Money, in the principal's currency.
+ * @throws {InvalidArgumentError} If the term or payment count is out of range.
+ *
+ * @example
+ * ```typescript
+ * const principal = Money.fromMajor("10000.00", USD);
+ * const balance = remainingBalance({
+ *   principal,
+ *   annualRate: 0.05,
+ *   totalPeriods: 12,
+ *   paymentsMade: 1,
+ * });
+ * // "$9,185.60" — the same balance as loan() after period 1
+ * ```
+ */
+export function remainingBalance(options: RemainingBalanceOptions): Money {
+  const {
+    principal,
+    annualRate,
+    totalPeriods,
+    paymentsMade,
+    periodsPerYear = 12,
+    rounding = RoundingMode.HALF_EVEN,
+  } = options;
+
+  if (!Number.isInteger(totalPeriods) || totalPeriods <= 0) {
+    throw new InvalidArgumentError("Total periods must be a positive integer");
+  }
+  if (
+    !Number.isInteger(paymentsMade) ||
+    paymentsMade < 0 ||
+    paymentsMade > totalPeriods
+  ) {
+    throw new InvalidArgumentError(
+      "Payments made must be an integer from 0 through total periods",
+    );
+  }
+
+  const state = resolveAmortization({
+    principal,
+    annualRate,
+    periods: totalPeriods,
+    periodsPerYear,
+    rounding,
+  });
+
+  let balance = principal;
+  for (let period = 1; period <= paymentsMade; period++) {
+    balance = amortizePeriod(state, balance, period).balance;
+  }
+
+  return balance;
 }
 
 /**
@@ -174,11 +334,11 @@ export function interestOnlyPayment(options: InterestOnlyOptions): Money {
     rounding = RoundingMode.HALF_EVEN,
   } = options;
 
-  // If rate is zero, interest payment is zero
-  if (annualRate === 0) {
-    return Money.zero(principal.currency);
-  }
+  assertRateTerms(annualRate, periodsPerYear);
 
-  const periodicRate = annualRate / periodsPerYear;
-  return principal.multiply(periodicRate, { rounding });
+  return scaleMoney(
+    principal,
+    exactPeriodicRate(annualRate, periodsPerYear),
+    rounding,
+  );
 }

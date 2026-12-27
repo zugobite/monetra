@@ -27,14 +27,13 @@ The `Account` class represents a ledger account in a double-entry bookkeeping sy
 Creates a new account with the specified configuration.
 
 ```typescript
-import { Account, AccountType } from "monetra";
-import { USD } from "monetra/currency";
+import { Account } from "monetra";
 
 const cashAccount = new Account({
   id: "cash",
   name: "Cash",
   type: "asset",
-  currency: USD,
+  currency: "USD",
   accountNumber: "1000",
   description: "Petty cash and cash on hand",
   parentId: "current-assets",
@@ -59,7 +58,7 @@ const cashAccount = new Account({
 
 ### Account Types {#account-types}
 
-Monetra supports 10 GAAP-compliant account types:
+Monetra supports 10 account types, each with its conventional normal balance side:
 
 ```typescript
 type AccountType =
@@ -112,7 +111,7 @@ type AccountType =
 
 ### debit() {#debit}
 
-Records a debit entry to this account.
+Records a debit on a standalone account. Throws `InvalidArgumentError` for an account that belongs to a `DoubleEntryLedger`. Use `ledger.post()` there, so that every change is balanced and in the journal.
 
 ```typescript
 debit(amount: Money): void
@@ -127,7 +126,7 @@ debit(amount: Money): void
 #### Example
 
 ```typescript
-const cash = new Account({ id: "cash", name: "Cash", type: "asset", currency: USD });
+const cash = new Account({ id: "cash", name: "Cash", type: "asset", currency: "USD" });
 cash.debit(Money.fromMajor("500", "USD"));
 console.log(cash.getBalance().toDecimalString()); // "500.00"
 ```
@@ -136,7 +135,7 @@ console.log(cash.getBalance().toDecimalString()); // "500.00"
 
 ### credit() {#credit}
 
-Records a credit entry to this account.
+Records a credit on a standalone account. Throws for an account that belongs to a ledger, like [debit()](#debit).
 
 ```typescript
 credit(amount: Money): void
@@ -151,7 +150,7 @@ credit(amount: Money): void
 #### Example
 
 ```typescript
-const revenue = new Account({ id: "revenue", name: "Sales", type: "revenue", currency: USD });
+const revenue = new Account({ id: "revenue", name: "Sales", type: "revenue", currency: "USD" });
 revenue.credit(Money.fromMajor("500", "USD"));
 console.log(revenue.getBalance().toDecimalString()); // "500.00"
 ```
@@ -185,7 +184,7 @@ Balance = Total Credits - Total Debits
 #### Example
 
 ```typescript
-const cash = new Account({ id: "cash", name: "Cash", type: "asset", currency: USD });
+const cash = new Account({ id: "cash", name: "Cash", type: "asset", currency: "USD" });
 cash.debit(Money.fromMajor("1000", "USD"));  // Increase
 cash.credit(Money.fromMajor("300", "USD"));  // Decrease
 console.log(cash.getBalance().toDecimalString()); // "700.00"
@@ -209,8 +208,8 @@ getClassification(): "balance-sheet" | "income-statement"
 #### Example
 
 ```typescript
-const cash = new Account({ id: "cash", name: "Cash", type: "asset", currency: USD });
-const sales = new Account({ id: "sales", name: "Sales", type: "revenue", currency: USD });
+const cash = new Account({ id: "cash", name: "Cash", type: "asset", currency: "USD" });
+const sales = new Account({ id: "sales", name: "Sales", type: "revenue", currency: "USD" });
 
 console.log(cash.getClassification());  // "balance-sheet"
 console.log(sales.getClassification()); // "income-statement"
@@ -248,14 +247,13 @@ console.log(revenue.isDebitNormal()); // false
 
 ```typescript
 import { Account } from "monetra";
-import { USD } from "monetra/currency";
 
 // Assets (1000s)
 const cash = new Account({
   id: "cash",
   name: "Cash",
   type: "asset",
-  currency: USD,
+  currency: "USD",
   accountNumber: "1000",
 });
 
@@ -263,7 +261,7 @@ const accountsReceivable = new Account({
   id: "ar",
   name: "Accounts Receivable",
   type: "asset",
-  currency: USD,
+  currency: "USD",
   accountNumber: "1200",
 });
 
@@ -272,7 +270,7 @@ const accountsPayable = new Account({
   id: "ap",
   name: "Accounts Payable",
   type: "liability",
-  currency: USD,
+  currency: "USD",
   accountNumber: "2000",
 });
 
@@ -281,7 +279,7 @@ const salesRevenue = new Account({
   id: "sales",
   name: "Sales Revenue",
   type: "revenue",
-  currency: USD,
+  currency: "USD",
   accountNumber: "4000",
 });
 
@@ -290,7 +288,7 @@ const rentExpense = new Account({
   id: "rent",
   name: "Rent Expense",
   type: "expense",
-  currency: USD,
+  currency: "USD",
   accountNumber: "6100",
 });
 ```
@@ -314,7 +312,7 @@ const equipment = new Account({
   id: "equipment",
   name: "Equipment",
   type: "asset",
-  currency: USD,
+  currency: "USD",
   accountNumber: "1500",
 });
 
@@ -322,7 +320,7 @@ const accumulatedDepreciation = new Account({
   id: "accum-dep",
   name: "Accumulated Depreciation - Equipment",
   type: "contra-asset",
-  currency: USD,
+  currency: "USD",
   accountNumber: "1510",
 });
 

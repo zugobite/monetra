@@ -19,7 +19,7 @@ This document provides a technical comparison between Monetra and other JavaScri
 
 | Library/Framework | Version | Size (minified) | TypeScript      | Decimal Approach               | Scope        |
 | ----------------- | ------- | --------------- | --------------- | ------------------------------ | ------------ |
-| **Monetra**       | 2.x     | ~15 KB          | Native          | Integer (BigInt)               | **Framework** |
+| **Monetra**       | 3.x     | ~85 KB          | Native          | Integer (BigInt)               | **Framework** |
 | Dinero.js         | 2.x     | ~12 KB          | Native          | Integer (BigInt)               | Library      |
 | currency.js       | 2.x     | ~3 KB           | Types available | Floating-point with correction | Library      |
 | big.js            | 6.x     | ~8 KB           | Types available | Arbitrary precision decimal    | Library      |
@@ -276,7 +276,7 @@ const converter = new Converter("USD", {
 
 const usd = money("100.00", "USD");
 const eur = converter.convert(usd, "EUR");
-console.log(eur.format()); // "€92.00"
+console.log(eur.format()); // "92,00 €"
 ```
 
 **Dinero.js**
@@ -305,7 +305,7 @@ import { money, ETH, defineToken } from "monetra";
 
 // Built-in tokens
 const balance = money("1.234567890123456789", ETH);
-console.log(balance.format()); // "1.234567890123456789 Ξ"
+console.log(balance.format()); // "Ξ 1.234567890123456789"
 
 // Custom tokens
 const USDC = defineToken({
@@ -354,19 +354,24 @@ const future = futureValue(principal, {
 const payment = pmt({
   principal: money("200000", "USD"),
   annualRate: 0.065,
-  years: 30,
+  periods: 360, // 30 years, monthly
 });
 
 // Amortization schedule
 const schedule = loan({
   principal: money("200000", "USD"),
   annualRate: 0.065,
-  years: 30,
+  periods: 360, // 30 years, monthly
 });
 
 // Investment analysis
-const npvResult = npv(money("0", "USD"), cashFlows, 0.1);
-const irrResult = irr(money("0", "USD"), cashFlows);
+const cashFlows = [
+  money("-1000", "USD"), // Initial investment
+  money("600", "USD"),
+  money("600", "USD"),
+];
+const npvResult = npv(0.1, cashFlows);
+const irrResult = irr(cashFlows);
 ```
 
 **Other libraries**
@@ -385,13 +390,19 @@ import { Ledger, money } from "monetra";
 
 const ledger = new Ledger("USD");
 
-ledger.credit("account", money("1000.00", "USD"), "Deposit");
-ledger.debit("account", money("50.00", "USD"), "Purchase");
+ledger.record(money("1000.00", "USD"), {
+  type: "credit",
+  description: "Deposit",
+});
+ledger.record(money("-50.00", "USD"), {
+  type: "debit",
+  description: "Purchase",
+});
 
-console.log(ledger.getBalance("account").format()); // "$950.00"
+console.log(ledger.getBalance().format()); // "$950.00"
 console.log(ledger.verify()); // true (hash chain intact)
 
-const history = ledger.getTransactions("account");
+const history = ledger.getHistory();
 ```
 
 **Other libraries**
