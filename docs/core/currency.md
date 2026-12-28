@@ -151,7 +151,7 @@ interface Currency {
 
 ### Supported Currencies
 
-Monetra includes all ISO 4217 currencies. Common examples:
+Monetra includes every active ISO 4217 currency that has a minor unit (the list published on 2026-09-17), plus BGN and HRK, which the euro has replaced. Common examples:
 
 | Code | Name              | Decimals | Symbol |
 | ---- | ----------------- | -------- | ------ |

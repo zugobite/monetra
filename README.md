@@ -332,6 +332,8 @@ Please review our [Code of Conduct](CODE_OF_CONDUCT.md) before contributing.
 
 Report security vulnerabilities according to our [Security Policy](SECURITY.md). [Tamper Evidence](docs/guides/tamper-evidence.md) explains what the ledgers detect, what they do not, and how that is tested.
 
+Attackers now use AI to find weaknesses, so we use it to look for them first. Our [AI Policy](AI_POLICY.md) explains how, and what it does not guarantee.
+
 ---
 
 ## License
