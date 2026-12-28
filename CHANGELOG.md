@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`DoubleEntryLedger.validate()`** - Check an entry with the rules of `post()`, without posting it. Returns the totals, or the error `post()` would throw.
+- Every active ISO 4217 currency that has a minor unit: 109 more, including CLF with four decimals, XOF, XAF, TND and RSD. The documentation already claimed this, but only 58 were built in.
+- An [AI policy](AI_POLICY.md).
+
+### Changed
+
+- The new currencies have fixed decimals like the others, so `registerCurrency` and `defineToken` refuse these codes with other decimals. If you registered one of them yourself, or named a token after one (such as `TOP`), check the decimals.
+- The published code is no longer minified, so you can read what you install. The download grows from about 99 kB to 132 kB. Bundlers that minify your application still minify Monetra with it.
+
+### Fixed
+
+- Documentation: two samples for cleaning up user input turned `€ 999,99` into €99,999. They use `parseLocaleString` now. `OverflowError` was described as thrown by the library, which never does, and `post()` listed the wrong errors.
+
 ## [3.0.0] - 2026-12-27
 
 This version has breaking changes. Read the [upgrade guide](docs/guides/upgrading-to-3.0.md) first, and keep a copy of your stored ledger snapshots.

@@ -746,4 +746,43 @@ export const CURRENCIES: Record<string, Currency> = {
   MRU,
 };
 
+// ============================================================================
+// ALL OTHER ISO 4217 CURRENCIES
+// ============================================================================
+
+/**
+ * The rest of the official list published on 2026-09-17, by number of decimals.
+ * `CODE=symbol` sets a symbol. Without one, the code itself is shown. Codes that
+ * have no minor unit in the standard, such as gold (XAU), are left out.
+ *
+ * Use these by code: `money("1.5", "CLF")` or `getCurrency("CLF")`.
+ */
+const OTHER_CURRENCIES: Record<number, string[]> = {
+  0: [
+    "BIF DJF GNF=FG KMF=CF PYG=₲ RWF=RF UYI VUV XAF=FCFA XOF=CFA XPF=CFPF",
+  ],
+  2: [
+    "AFN=؋ ALL AMD=֏ AOA=Kz AWG AZN=₼ BAM=KM BBD BMD BND BOB BOV BSD BTN",
+    "BWP=P BYN BZD CDF CHE CHW COU CRC=₡ CUP CVE DOP DZD ERN ETB FJD FKP",
+    "GEL=₾ GIP GMD GTQ=Q GYD HNL=L HTG IRR JMD KGS=⃀ KHR=៛ KPW KYD KZT=₸",
+    "LAK=₭ LBP=L£ LRD LSL MDL MGA=Ar MKD MMK=K MNT=₮ MOP MUR MVR MWK MXV",
+    "MZN NAD NIO NPR PAB PGK RSD SBD SCR SDG SHP SLE SOS SRD SSP STN=Db SVC",
+    "SYP SZL TJS TMT TOP=T$ TTD USN UYU UZS VED VES WST XAD XCD XCG YER",
+    "ZMW=ZK ZWG",
+  ],
+  3: [
+    "IQD LYD TND",
+  ],
+  4: [
+    "CLF UYW",
+  ],
+};
+
+for (const [decimals, lines] of Object.entries(OTHER_CURRENCIES)) {
+  for (const item of lines.join(" ").split(" ")) {
+    const [code, symbol = code] = item.split("=");
+    registerCurrency({ code, symbol, decimals: Number(decimals) });
+  }
+}
+
 lockIsoCurrencies();

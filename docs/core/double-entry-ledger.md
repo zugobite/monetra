@@ -17,6 +17,7 @@ It provides [period closing, financial statements and approval rules](../guides/
   - [getAccounts()](#getaccounts)
 - [Journal Entries](#journal-entries)
   - [post()](#post)
+  - [validate()](#validate)
   - [void()](#void)
   - [getJournalEntries()](#getjournalentries)
   - [query()](#query)
@@ -235,8 +236,11 @@ post(entry: JournalEntryInput): JournalEntry
 
 #### Throws
 
-- `InvalidArgumentError` - If debits ≠ credits
-- `InvalidArgumentError` - If account not found
+- `UnbalancedEntryError` - If debits ≠ credits
+- `AccountNotFoundError` - If an account does not exist
+- `InvalidArgumentError` - If there are no lines, an amount is negative, an account is inactive or the date is not valid
+- `ClosedPeriodError` - If the date is in a closed period
+- `PostingControlError` - If the posting controls are not met
 
 #### Example
 
@@ -257,6 +261,47 @@ const entry = ledger.post({
 console.log(entry.id);   // "je_abc123..."
 console.log(entry.hash); // "a1b2c3d4..." (SHA-256)
 ```
+
+---
+
+### validate() {#validate}
+
+Checks an entry the way `post()` does, without posting it. The ledger does not change.
+
+```typescript
+validate(entry: JournalEntryInput): JournalEntryValidation
+```
+
+#### Returns
+
+`{ valid: true, totalDebits, totalCredits }` if `post()` would accept the entry now, or `{ valid: false, error }` with the error it would throw.
+
+#### Example
+
+```typescript
+import { DoubleEntryLedger, money } from "monetra";
+
+const ledger = new DoubleEntryLedger("USD");
+ledger.createAccounts([
+  { id: "cash", name: "Cash", type: "asset", currency: "USD" },
+  { id: "sales", name: "Sales", type: "revenue", currency: "USD" },
+]);
+
+const result = ledger.validate({
+  lines: [
+    { accountId: "cash", amount: money("100.00", "USD"), type: "debit" },
+    { accountId: "sales", amount: money("99.99", "USD"), type: "credit" },
+  ],
+  metadata: { description: "Invoice #1001" },
+});
+
+if (!result.valid) {
+  console.log(result.error.name); // "UnbalancedEntryError"
+}
+console.log(ledger.getJournalEntries().length); // 0
+```
+
+Use it to check a form, or before saving an entry to your own database. An entry that passed can still be refused later, for example when its period has been closed in the meantime.
 
 ---
 

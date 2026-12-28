@@ -25,6 +25,10 @@ Fixes #(issue number)
 - [ ] TypeScript compiles without errors (`pnpm run lint`)
 - [ ] I have added an entry to CHANGELOG.md (if applicable)
 
+## Use of AI
+
+Did you use AI tools? If so, for what? See the [AI Policy](../blob/main/AI_POLICY.md).
+
 ## Test Coverage
 
 Describe the tests you've added or modified.

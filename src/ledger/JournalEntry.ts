@@ -46,6 +46,13 @@ export interface JournalEntryInput {
 }
 
 /**
+ * Result of `DoubleEntryLedger.validate()`.
+ */
+export type JournalEntryValidation =
+  | { valid: true; totalDebits: Money; totalCredits: Money }
+  | { valid: false; error: Error };
+
+/**
  * A complete, immutable journal entry.
  * Represents a balanced double-entry transaction.
  */

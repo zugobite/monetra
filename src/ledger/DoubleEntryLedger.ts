@@ -34,6 +34,7 @@ import {
   EntryAuthor,
   JournalEntry,
   JournalEntryInput,
+  JournalEntryValidation,
   JournalLine,
   JournalMetadata,
   JournalQueryOptions,
@@ -295,7 +296,30 @@ export class DoubleEntryLedger {
    * @throws PostingControlError if the posting controls are not met
    */
   post(input: JournalEntryInput): JournalEntry {
-    // Work on a copy, so that what is checked is also what gets posted
+    return this.postLines(this.linesFor(input), input.metadata);
+  }
+
+  /**
+   * Checks an entry the way `post()` does, without posting it. The ledger does
+   * not change. Use it to validate a form, or before saving to a database.
+   *
+   * @returns The totals if `post()` would accept the entry now, or the error it
+   * would throw.
+   */
+  validate(input: JournalEntryInput): JournalEntryValidation {
+    try {
+      const { totalDebits, totalCredits } = this.checkEntry(
+        this.linesFor(input),
+        input.metadata,
+      );
+      return { valid: true, totalDebits, totalCredits };
+    } catch (error) {
+      return { valid: false, error: error as Error };
+    }
+  }
+
+  /** Copies the lines, so that what is checked is also what gets posted. */
+  private linesFor(input: JournalEntryInput): Readonly<JournalLine>[] {
     const lines = input.lines.map(hashedLine);
     for (const line of lines) {
       const account = this.getAccountOrThrow(line.accountId);
@@ -305,20 +329,17 @@ export class DoubleEntryLedger {
         );
       }
     }
-    return this.postLines(lines, input.metadata);
+    return lines;
   }
 
-  /**
-   * Posts without the active-account check, so that an entry can still be
-   * voided when one of its accounts is inactive.
-   */
-  private postLines(
+  /** Every rule except the active-account check. Changes nothing. */
+  private checkEntry(
     lines: ReadonlyArray<Readonly<JournalLine>>,
     input: JournalMetadata,
     purpose: EntryPurpose = {},
-  ): JournalEntry {
-    const { voids, closesThrough } = purpose;
-    const closesOrReopens = closesThrough !== undefined || purpose.reopens;
+  ): { metadata: JournalEntry["metadata"]; totalDebits: Money; totalCredits: Money } {
+    const closesOrReopens =
+      purpose.closesThrough !== undefined || purpose.reopens;
     // A closing without a transfer has no lines
     if (lines.length === 0 && !closesOrReopens) {
       throw new InvalidArgumentError(
@@ -361,6 +382,20 @@ export class DoubleEntryLedger {
       metadata,
       closesOrReopens ? undefined : totalDebits,
     );
+    return { metadata, totalDebits, totalCredits };
+  }
+
+  /**
+   * Posts without the active-account check, so that an entry can still be
+   * voided when one of its accounts is inactive.
+   */
+  private postLines(
+    lines: ReadonlyArray<Readonly<JournalLine>>,
+    input: JournalMetadata,
+    purpose: EntryPurpose = {},
+  ): JournalEntry {
+    const { voids, closesThrough } = purpose;
+    const { metadata } = this.checkEntry(lines, input, purpose);
 
     // Create the entry
     const previousHash =
