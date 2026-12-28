@@ -14,8 +14,10 @@ export default defineConfig({
   // "monetra" and "monetra/financial".
   splitting: true,
   sourcemap: false,
-  minify: true,
-  // Errors report `constructor.name`, which minifying would turn into "c".
+  // Anyone auditing the package can read what they install. Applications that
+  // want smaller files minify them in their own build.
+  minify: false,
+  // Errors report `constructor.name`, which bundling could otherwise change.
   keepNames: true,
   treeshake: true,
   clean: true,

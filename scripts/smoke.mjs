@@ -83,7 +83,7 @@ for (const [format, { main, ledger, financial, tokens }] of Object.entries(
   assert.ok(payoff instanceof Money);
   assert.equal(payoff.toDecimalString(), "2.00");
 
-  // Error names survive minification
+  // Error names survive bundling
   assert.throws(() => money("1", "USD").add(money("1", "EUR")), {
     name: "CurrencyMismatchError",
   });
