@@ -39,7 +39,7 @@ jobs:
       - name: Test the built package
         run: pnpm run test:package
 
+      # npm trusts this workflow by its file name (trusted publishing), so there
+      # is no token. Renaming the file means updating the setting on npmjs.com.
       - name: Publish to npm
         run: pnpm publish --provenance --access public --no-git-checks
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

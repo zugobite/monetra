@@ -180,68 +180,28 @@ const a = money("10.50", "USD"); // $10.50
 
 // Use Money.fromMajor for explicit parsing
 const c = Money.fromMajor("10.50", "USD"); // $10.50
-
-// Clean user input before parsing
-function parseUserInput(input: string, currency: string): Money {
-  // Remove currency symbols, spaces, and thousand separators
-  const cleaned = input
-    .replace(/[$€£¥]/g, "")
-    .replace(/\s/g, "")
-    .replace(/,/g, ""); // Assumes US format - be careful!
-
-  return Money.fromMajor(cleaned, currency);
-}
-
-console.log(parseUserInput("$1,234.56", "USD").format()); // "$1,234.56"
-// Careful: "€ 999,99" would become 99999.00 here. Use locale-aware parsing instead.
 ```
 
 ### Locale-Aware Parsing
 
+`parseLocaleString` reads an amount the way people write it in a locale, and throws when the text is not clearly one amount. Do not strip commas yourself: `€ 999,99` would become €99,999.
+
 ```typescript
-import { money, Money } from "monetra";
+import { Money, parseLocaleString } from "monetra";
 
-/**
- * Parse money from a localized string
- */
-function parseLocalized(
-  input: string,
-  currency: string,
-  locale: string
-): Money {
-  // Get locale's number format
-  const formatter = new Intl.NumberFormat(locale);
-  const parts = formatter.formatToParts(1234.56);
-
-  const groupSep = parts.find((p) => p.type === "group")?.value || ",";
-  const decimalSep = parts.find((p) => p.type === "decimal")?.value || ".";
-
-  // Clean input based on locale
-  let cleaned = input
-    .replace(/[^\d.,\-]/g, "") // Keep only digits, dots, commas, minus
-    .replace(new RegExp(`\\${groupSep}`, "g"), ""); // Remove thousand separators
-
-  // Normalize decimal separator
-  if (decimalSep !== ".") {
-    cleaned = cleaned.replace(decimalSep, ".");
-  }
-
-  return Money.fromMajor(cleaned, currency);
+function parseLocalized(text: string, currency: string, locale: string): Money {
+  return Money.fromMajor(parseLocaleString(text, { locale }), currency);
 }
 
-// US format
-console.log(parseLocalized("$1,234.56", "USD", "en-US").format());
-// "$1,234.56"
-
-// German format
-console.log(parseLocalized("1.234,56 €", "EUR", "de-DE").format());
-// "€1,234.56"
+console.log(parseLocalized("$1,234.56", "USD", "en-US").toDecimalString()); // "1234.56"
+console.log(parseLocalized("1.234,56 €", "EUR", "de-DE").toDecimalString()); // "1234.56"
+console.log(parseLocalized("€ 999,99", "EUR", "de-DE").toDecimalString()); // "999.99"
 ```
 
 ### From Form Inputs
 
 ```typescript
-import { Money, money } from "monetra";
+import { Money, money, parseLocaleString } from "monetra";
 
 interface MoneyInputResult {
   money: Money | null;
@@ -266,9 +226,11 @@ function validateMoneyInput(
   }
 
   try {
-    // Clean and parse
-    const cleaned = value.replace(/[^\d.\-]/g, "");
-    const parsed = Money.fromMajor(cleaned, currency);
+    // Throws if the text is not clearly one amount
+    const parsed = Money.fromMajor(
+      parseLocaleString(value, { locale: "en-US" }),
+      currency,
+    );
 
     // Validate range
     if (options?.min && parsed.lessThan(options.min)) {

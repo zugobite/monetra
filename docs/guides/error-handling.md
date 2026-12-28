@@ -233,39 +233,17 @@ if (balance.greaterThanOrEqual(withdrawal)) {
 
 ### OverflowError
 
-Thrown when arithmetic exceeds safe integer bounds:
+For your own limits. `monetra` never throws it, because `BigInt` amounts have no maximum:
 
 ```typescript
-import { money, OverflowError } from "monetra";
+import { money, Money, OverflowError } from "monetra";
 
-try {
-  const huge = money("999999999999999999999999", "USD");
-  huge.multiply(999999999999); // Error: Result too large
-} catch (error) {
-  if (error instanceof OverflowError) {
-    console.log(error.code); // "MONETRA_OVERFLOW"
-    console.log(error.message);
-  }
-}
-```
+const MAX_AMOUNT = money("1000000000.00", "USD");
 
-**When it occurs:**
-
-- Multiplication of very large amounts
-- Exponentiation with large values
-- Compound interest calculations over many periods
-
-**Solution:**
-
-```typescript
-// Break operations into smaller steps
-// or use reasonable financial limits
-const MAX_AMOUNT = 1_000_000_000_00n; // $1 billion in cents
-
-function safeMultiply(m: Money, factor: number): Money | null {
-  const result = m.multiply(factor);
-  if (result.minor > MAX_AMOUNT) {
-    return null; // Handle overflow case
+function multiplyWithinLimit(amount: Money, factor: number): Money {
+  const result = amount.multiply(factor);
+  if (result.greaterThan(MAX_AMOUNT)) {
+    throw new OverflowError("Amount is above the limit");
   }
   return result;
 }
