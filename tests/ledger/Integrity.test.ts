@@ -426,12 +426,12 @@ describe("hashing outside Node.js", () => {
     );
   });
 
-  it("matches Node.js at every padding length and for any text", () => {
+  it("matches Node.js at every padding length and for any text", async () => {
     for (let length = 0; length <= 200; length++) {
       const text = "a".repeat(length);
       expect(sha256Hex(text)).toBe(nodeHash(text));
     }
-    fc.assert(
+    await fc.assert(
       fc.property(fc.string({ unit: "binary", maxLength: 300 }), (text) => {
         expect(sha256Hex(text)).toBe(nodeHash(text));
       }),

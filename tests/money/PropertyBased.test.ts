@@ -25,8 +25,8 @@ const positiveAmount = fc.integer({ min: 1, max: 1_000_000_000 });
 
 describe("Money Property-Based Tests", () => {
   describe("Addition Properties", () => {
-    it("should be commutative: a + b = b + a", () => {
-      fc.assert(
+    it("should be commutative: a + b = b + a", async () => {
+      await fc.assert(
         fc.property(safeAmount, safeAmount, (a, b) => {
           const moneyA = Money.fromMinor(a, "USD");
           const moneyB = Money.fromMinor(b, "USD");
@@ -39,8 +39,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("should be associative: (a + b) + c = a + (b + c)", () => {
-      fc.assert(
+    it("should be associative: (a + b) + c = a + (b + c)", async () => {
+      await fc.assert(
         fc.property(safeAmount, safeAmount, safeAmount, (a, b, c) => {
           const moneyA = Money.fromMinor(a, "USD");
           const moneyB = Money.fromMinor(b, "USD");
@@ -54,8 +54,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("should have identity element: a + 0 = a", () => {
-      fc.assert(
+    it("should have identity element: a + 0 = a", async () => {
+      await fc.assert(
         fc.property(safeAmount, (a) => {
           const moneyA = Money.fromMinor(a, "USD");
           const zero = Money.zero("USD");
@@ -67,8 +67,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("should have inverse element: a + (-a) = 0", () => {
-      fc.assert(
+    it("should have inverse element: a + (-a) = 0", async () => {
+      await fc.assert(
         fc.property(safeAmount, (a) => {
           const moneyA = Money.fromMinor(a, "USD");
           const negA = moneyA.negate();
@@ -82,8 +82,8 @@ describe("Money Property-Based Tests", () => {
   });
 
   describe("Subtraction Properties", () => {
-    it("should satisfy: a - b = a + (-b)", () => {
-      fc.assert(
+    it("should satisfy: a - b = a + (-b)", async () => {
+      await fc.assert(
         fc.property(safeAmount, safeAmount, (a, b) => {
           const moneyA = Money.fromMinor(a, "USD");
           const moneyB = Money.fromMinor(b, "USD");
@@ -96,8 +96,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("should satisfy: a - a = 0", () => {
-      fc.assert(
+    it("should satisfy: a - a = 0", async () => {
+      await fc.assert(
         fc.property(safeAmount, (a) => {
           const moneyA = Money.fromMinor(a, "USD");
 
@@ -110,8 +110,8 @@ describe("Money Property-Based Tests", () => {
   });
 
   describe("Multiplication Properties", () => {
-    it("should have identity element: a * 1 = a", () => {
-      fc.assert(
+    it("should have identity element: a * 1 = a", async () => {
+      await fc.assert(
         fc.property(safeAmount, (a) => {
           const moneyA = Money.fromMinor(a, "USD");
 
@@ -122,8 +122,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("should have zero element: a * 0 = 0", () => {
-      fc.assert(
+    it("should have zero element: a * 0 = 0", async () => {
+      await fc.assert(
         fc.property(safeAmount, (a) => {
           const moneyA = Money.fromMinor(a, "USD");
 
@@ -134,8 +134,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("should distribute over addition with rounding: (a + b) * k ≈ a * k + b * k", () => {
-      fc.assert(
+    it("should distribute over addition with rounding: (a + b) * k ≈ a * k + b * k", async () => {
+      await fc.assert(
         fc.property(safeAmount, safeAmount, fc.integer({ min: 1, max: 100 }), (a, b, k) => {
           const moneyA = Money.fromMinor(a, "USD");
           const moneyB = Money.fromMinor(b, "USD");
@@ -151,8 +151,8 @@ describe("Money Property-Based Tests", () => {
   });
 
   describe("Comparison Properties", () => {
-    it("should be reflexive: a = a", () => {
-      fc.assert(
+    it("should be reflexive: a = a", async () => {
+      await fc.assert(
         fc.property(safeAmount, (a) => {
           const moneyA = Money.fromMinor(a, "USD");
 
@@ -161,8 +161,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("should be symmetric: if a = b then b = a", () => {
-      fc.assert(
+    it("should be symmetric: if a = b then b = a", async () => {
+      await fc.assert(
         fc.property(safeAmount, (a) => {
           const moneyA = Money.fromMinor(a, "USD");
           const moneyB = Money.fromMinor(a, "USD");
@@ -173,8 +173,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("should be transitive: if a = b and b = c then a = c", () => {
-      fc.assert(
+    it("should be transitive: if a = b and b = c then a = c", async () => {
+      await fc.assert(
         fc.property(safeAmount, (a) => {
           const moneyA = Money.fromMinor(a, "USD");
           const moneyB = Money.fromMinor(a, "USD");
@@ -187,8 +187,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("compare should be consistent with greaterThan/lessThan", () => {
-      fc.assert(
+    it("compare should be consistent with greaterThan/lessThan", async () => {
+      await fc.assert(
         fc.property(safeAmount, safeAmount, (a, b) => {
           const moneyA = Money.fromMinor(a, "USD");
           const moneyB = Money.fromMinor(b, "USD");
@@ -210,8 +210,8 @@ describe("Money Property-Based Tests", () => {
   });
 
   describe("Absolute Value and Negation Properties", () => {
-    it("should satisfy: |a| >= 0", () => {
-      fc.assert(
+    it("should satisfy: |a| >= 0", async () => {
+      await fc.assert(
         fc.property(safeAmount, (a) => {
           const moneyA = Money.fromMinor(a, "USD");
 
@@ -222,8 +222,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("should satisfy: |-a| = |a|", () => {
-      fc.assert(
+    it("should satisfy: |-a| = |a|", async () => {
+      await fc.assert(
         fc.property(safeAmount, (a) => {
           const moneyA = Money.fromMinor(a, "USD");
 
@@ -235,8 +235,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("should satisfy: -(-a) = a", () => {
-      fc.assert(
+    it("should satisfy: -(-a) = a", async () => {
+      await fc.assert(
         fc.property(safeAmount, (a) => {
           const moneyA = Money.fromMinor(a, "USD");
 
@@ -249,8 +249,8 @@ describe("Money Property-Based Tests", () => {
   });
 
   describe("Clamp Properties", () => {
-    it("should return min if value < min", () => {
-      fc.assert(
+    it("should return min if value < min", async () => {
+      await fc.assert(
         fc.property(
           safeAmount,
           fc.integer({ min: 0, max: 500_000_000 }),
@@ -270,8 +270,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("should return max if value > max", () => {
-      fc.assert(
+    it("should return max if value > max", async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: 500_000_001, max: 1_000_000_000 }),
           fc.integer({ min: 0, max: 250_000_000 }),
@@ -291,8 +291,8 @@ describe("Money Property-Based Tests", () => {
   });
 
   describe("Allocation Properties", () => {
-    it("should preserve total: sum of allocated parts = original", () => {
-      fc.assert(
+    it("should preserve total: sum of allocated parts = original", async () => {
+      await fc.assert(
         fc.property(
           positiveAmount,
           fc.array(fc.integer({ min: 1, max: 100 }), { minLength: 1, maxLength: 10 }),
@@ -308,8 +308,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("split should preserve total", () => {
-      fc.assert(
+    it("split should preserve total", async () => {
+      await fc.assert(
         fc.property(positiveAmount, fc.integer({ min: 1, max: 100 }), (amount, parts) => {
           const money = Money.fromMinor(amount, "USD");
 
@@ -323,8 +323,8 @@ describe("Money Property-Based Tests", () => {
   });
 
   describe("Rounding Consistency", () => {
-    it("division with rounding should produce integer minor units", () => {
-      fc.assert(
+    it("division with rounding should produce integer minor units", async () => {
+      await fc.assert(
         fc.property(safeAmount, fc.integer({ min: 1, max: 1000 }), (amount, divisor) => {
           const money = Money.fromMinor(amount, "USD");
 
@@ -336,8 +336,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("different rounding modes should produce consistent results", () => {
-      fc.assert(
+    it("different rounding modes should produce consistent results", async () => {
+      await fc.assert(
         fc.property(safeAmount, fc.integer({ min: 2, max: 100 }), (amount, divisor) => {
           const money = Money.fromMinor(amount, "USD");
 
@@ -357,8 +357,8 @@ describe("Money Property-Based Tests", () => {
   });
 
   describe("Serialization Properties", () => {
-    it("toJSON and reviver should round-trip correctly", () => {
-      fc.assert(
+    it("toJSON and reviver should round-trip correctly", async () => {
+      await fc.assert(
         fc.property(safeAmount, (amount) => {
           const money = Money.fromMinor(amount, "USD");
 
@@ -370,8 +370,8 @@ describe("Money Property-Based Tests", () => {
       );
     });
 
-    it("toDecimalString should be parseable back", () => {
-      fc.assert(
+    it("toDecimalString should be parseable back", async () => {
+      await fc.assert(
         fc.property(safeAmount, (amount) => {
           const money = Money.fromMinor(amount, "USD");
 
@@ -390,8 +390,8 @@ describe("Money Property-Based Tests", () => {
       max: 2n ** 60n,
     });
 
-    it("stays exact through add, subtract, integer multiply, and decimal text", () => {
-      fc.assert(
+    it("stays exact through add, subtract, integer multiply, and decimal text", async () => {
+      await fc.assert(
         fc.property(aboveSafe, (minor) => {
           const money = Money.fromMinor(minor, "USD");
           expect(money.minor).toBe(minor);

@@ -22,8 +22,8 @@ describe("allocation of negative amounts", () => {
     ]);
   });
 
-  it("sums to the original for any amount and any ratios with a non-zero total", () => {
-    fc.assert(
+  it("sums to the original for any amount and any ratios with a non-zero total", async () => {
+    await fc.assert(
       fc.property(
         fc.bigInt({ min: -(10n ** 20n), max: 10n ** 20n }),
         fc.array(fc.integer({ min: -1000, max: 1000 }), {
@@ -40,8 +40,8 @@ describe("allocation of negative amounts", () => {
     );
   });
 
-  it("splits a refund exactly like the charge it reverses", () => {
-    fc.assert(
+  it("splits a refund exactly like the charge it reverses", async () => {
+    await fc.assert(
       fc.property(
         fc.bigInt({ min: 0n, max: 10n ** 12n }),
         fc.array(fc.integer({ min: 0, max: 100 }), { minLength: 1, maxLength: 8 }),
@@ -66,8 +66,8 @@ describe("allocation of negative amounts", () => {
 });
 
 describe("percentages", () => {
-  it("matches exact integer arithmetic for every tenth of a percent", () => {
-    fc.assert(
+  it("matches exact integer arithmetic for every tenth of a percent", async () => {
+    await fc.assert(
       fc.property(
         fc.bigInt({ min: -(10n ** 9n), max: 10n ** 9n }),
         fc.integer({ min: 0, max: 2000 }),
@@ -166,8 +166,8 @@ describe("very small and very large exchange rates", () => {
     expect(result.toDecimalString()).toBe("100.00000000");
   });
 
-  it("agrees between Converter and convertWithFees", () => {
-    fc.assert(
+  it("agrees between Converter and convertWithFees", async () => {
+    await fc.assert(
       fc.property(
         fc.bigInt({ min: 1n, max: 10n ** 14n }),
         fc.double({ min: 1e-9, max: 1e6, noNaN: true }),

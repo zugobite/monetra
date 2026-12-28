@@ -31,8 +31,8 @@ describe("interest is not nudged by binary residue", () => {
     expect(simpleInterest(usd(100030), options).minor).toBe(15004n);
   });
 
-  it("simple interest matches exact integer arithmetic", () => {
-    fc.assert(
+  it("simple interest matches exact integer arithmetic", async () => {
+    await fc.assert(
       fc.property(
         fc.bigInt({ min: 0n, max: 10n ** 11n }),
         fc.integer({ min: 1, max: 3000 }),
@@ -53,8 +53,8 @@ describe("interest is not nudged by binary residue", () => {
     );
   });
 
-  it("the simple interest total is always principal plus interest", () => {
-    fc.assert(
+  it("the simple interest total is always principal plus interest", async () => {
+    await fc.assert(
       fc.property(
         fc.bigInt({ min: 0n, max: 10n ** 11n }),
         fc.integer({ min: 1, max: 3000 }),
@@ -76,8 +76,8 @@ describe("interest is not nudged by binary residue", () => {
     expect(simpleInterest(usd(100_000_000), { rate, years: 1 / 365 }).minor).toBe(27n);
   });
 
-  it("interest-only payments match exact integer arithmetic", () => {
-    fc.assert(
+  it("interest-only payments match exact integer arithmetic", async () => {
+    await fc.assert(
       fc.property(
         fc.bigInt({ min: 0n, max: 10n ** 11n }),
         fc.integer({ min: 0, max: 3000 }),
@@ -114,8 +114,8 @@ describe("interest is not nudged by binary residue", () => {
 });
 
 describe("loan schedules", () => {
-  it("never charges a negative payment and always repays the principal", () => {
-    fc.assert(
+  it("never charges a negative payment and always repays the principal", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 5_000_000 }),
         fc.integer({ min: 0, max: 3000 }),
@@ -197,8 +197,8 @@ describe("npv", () => {
 });
 
 describe("irr", () => {
-  it("recovers the rate that produced the cash flows", () => {
-    fc.assert(
+  it("recovers the rate that produced the cash flows", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -99, max: 1000 }),
         fc.integer({ min: 1, max: 8 }),

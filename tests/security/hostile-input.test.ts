@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   Converter,
@@ -34,8 +34,8 @@ const nastyText = fc.oneof(
 );
 
 describe("amount strings", () => {
-  it("are read exactly, or refused", () => {
-    fc.assert(
+  it("are read exactly, or refused", async () => {
+    await fc.assert(
       fc.property(nastyText, (text) => {
         let minor: bigint;
         try {
@@ -63,8 +63,8 @@ describe("amount strings", () => {
     },
   );
 
-  it("round-trip at any size", () => {
-    fc.assert(
+  it("round-trip at any size", async () => {
+    await fc.assert(
       fc.property(fc.bigInt({ min: -(10n ** 60n), max: 10n ** 60n }), (n) => {
         const amount = Money.fromMinor(n, "USD");
         expect(usd(amount.toDecimalString()).minor).toBe(n);
@@ -109,8 +109,8 @@ describe("amounts typed by people", () => {
     expect(parseLocaleString(text, { locale })).toBe(expected);
   });
 
-  it("never yields digits that were not typed together", () => {
-    fc.assert(
+  it("never yields digits that were not typed together", async () => {
+    await fc.assert(
       fc.property(nastyText, (text) => {
         let result: string;
         try {
