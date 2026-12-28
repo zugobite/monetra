@@ -1,7 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   DoubleEntryLedger,
@@ -194,9 +194,9 @@ describe("financial statements of random books", () => {
     index: fc.nat(20),
   });
 
-  it("agree with each other and with the trial balance", () => {
+  it("agree with each other and with the trial balance", async () => {
     let closed = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(action, { maxLength: 30 }),
         fc.integer({ min: 1, max: 60 }),
@@ -336,9 +336,9 @@ describe("sealed ledgers", () => {
     ).toBe("$5.00");
   });
 
-  it("reject any changed character, signature or key", () => {
+  it("reject any changed character, signature or key", async () => {
     const sealed = sealLedger(closedBooks(), KEY);
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.nat(sealed.snapshot.length - 1),
         fc.string({ minLength: 1, maxLength: 1 }),
@@ -434,8 +434,8 @@ describe("sealed ledgers", () => {
     );
   });
 
-  it("have the same signature without Node.js crypto", () => {
-    fc.assert(
+  it("have the same signature without Node.js crypto", async () => {
+    await fc.assert(
       fc.property(
         fc.uint8Array({ minLength: 0, maxLength: 200 }),
         fc.string({ unit: "binary", maxLength: 300 }),

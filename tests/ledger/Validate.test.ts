@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   AccountNotFoundError,
@@ -103,13 +103,13 @@ describe("DoubleEntryLedger.validate", () => {
     expect(() => ledger.post(input)).toThrow(result.error.message);
   });
 
-  it("agrees with post() for any entry", () => {
+  it("agrees with post() for any entry", async () => {
     const line = fc.record({
       accountId: fc.constantFrom("cash", "sales", "equity", "nope"),
       amount: fc.integer({ min: -2, max: 3 }).map((n) => Money.fromMinor(n, "USD")),
       type: fc.constantFrom("debit" as const, "credit" as const),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(line, { maxLength: 4 }), (lines) => {
         const input = { lines, metadata: { description: "x" } };
         const ledger = books();

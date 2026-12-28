@@ -429,11 +429,11 @@ describe("Edge cases", () => {
 ```typescript
 import { describe, it, expect } from "vitest";
 import { money, Money, RoundingMode } from "monetra";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 describe("Money properties", () => {
-  it("addition should be commutative", () => {
-    fc.assert(
+  it("addition should be commutative", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1000000 }),
         fc.integer({ min: 0, max: 1000000 }),
@@ -447,8 +447,8 @@ describe("Money properties", () => {
     );
   });
 
-  it("multiplication should distribute over addition", () => {
-    fc.assert(
+  it("multiplication should distribute over addition", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 10000 }),
         fc.integer({ min: 0, max: 10000 }),
@@ -467,8 +467,8 @@ describe("Money properties", () => {
     );
   });
 
-  it("split should preserve total", () => {
-    fc.assert(
+  it("split should preserve total", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1000000 }),
         fc.integer({ min: 1, max: 10 }),

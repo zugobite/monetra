@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DoubleEntryLedger, Ledger, Money, money } from "../../src";
 import {
@@ -218,12 +218,12 @@ describe("editing any field of a stored snapshot", () => {
     ]);
   });
 
-  it("is rejected when several fields change at once", () => {
+  it("is rejected when several fields change at once", async () => {
     const original = json(bookkeeping().snapshot());
     const entryPaths = pathsOf(original.journalEntries).filter(
       (path) => typeof at(original.journalEntries, path) !== "object",
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.uniqueArray(fc.constantFrom(...entryPaths), {
           minLength: 1,

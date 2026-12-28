@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   allocateTransactionPrice,
@@ -32,8 +32,8 @@ describe("allocateTransactionPrice", () => {
     ]);
   });
 
-  it("always adds up, for prices of any size", () => {
-    fc.assert(
+  it("always adds up, for prices of any size", async () => {
+    await fc.assert(
       fc.property(
         fc.bigInt({ min: 0n, max: 10n ** 30n }),
         fc.array(fc.bigInt({ min: 0n, max: 10n ** 30n }), {
@@ -109,8 +109,8 @@ describe("recognitionSchedule", () => {
     expect(text(rows.map((r) => r.deferred))).toEqual(["90.00", "0.00"]);
   });
 
-  it("always adds up, without gaps between the periods", () => {
-    fc.assert(
+  it("always adds up, without gaps between the periods", async () => {
+    await fc.assert(
       fc.property(
         fc.bigInt({ min: 0n, max: 10n ** 20n }),
         fc.integer({ min: 0, max: 40_000 }),
@@ -248,9 +248,9 @@ describe("accelerated depreciation", () => {
     expect(run(1, [Infinity])).toThrow(/negative/);
   });
 
-  it("always ends exactly at the salvage value and never goes below", () => {
+  it("always ends exactly at the salvage value and never goes below", async () => {
     const value = fc.bigInt({ min: 0n, max: 10n ** 15n });
-    fc.assert(
+    await fc.assert(
       fc.property(
         value,
         value,
