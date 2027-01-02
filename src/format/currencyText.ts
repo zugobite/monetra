@@ -48,6 +48,9 @@ function vocabularyOf(locale: string): Vocabulary {
         style: "currency",
         currency,
         currencyDisplay,
+        // The name depends on the decimals: "1 dollar", but "1.00 dollars"
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
       });
       for (const sample of isName ? PLURAL_SAMPLES : [1]) {
         const text = formatter
