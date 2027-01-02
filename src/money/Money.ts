@@ -10,7 +10,7 @@ import { format, FormatOptions } from "../format/formatter";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 import { InvalidPrecisionError } from "../errors/InvalidPrecisionError";
 import {
-  computedToRational,
+  amountToRational,
   divideRational,
   scaleMinor,
   toRational,
@@ -161,7 +161,7 @@ export class Money {
     const resolvedCurrency = Money.resolveCurrency(currency);
     const minor = scaleMinor(
       10n ** BigInt(resolvedCurrency.decimals),
-      computedToRational(amount),
+      amountToRational(amount, resolvedCurrency.decimals),
       options?.rounding ?? RoundingMode.HALF_UP,
     );
     return new Money(minor, resolvedCurrency);

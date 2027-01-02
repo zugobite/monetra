@@ -1,5 +1,6 @@
 import { Currency } from "../currency/Currency";
 import { InvalidPrecisionError } from "../errors";
+import { isCurrencyCode, isCurrencyText } from "./currencyText";
 
 /**
  * Options for locale-aware parsing.
@@ -30,12 +31,11 @@ function asciiDigits(amount: string, locale: string): string {
   return result;
 }
 
-/** Number of characters after the last digit. */
-function reversedSearch(text: string): number {
-  for (let i = text.length - 1; i >= 0; i--) {
-    if (text[i] >= "0" && text[i] <= "9") return text.length - 1 - i;
-  }
-  return text.length;
+/** Position of the last digit. */
+function lastDigit(text: string): number {
+  let i = text.length - 1;
+  while (text[i] < "0" || text[i] > "9") i--;
+  return i;
 }
 
 /**
@@ -70,6 +70,57 @@ function assertOneAmount(text: string, group: string, decimal: string): void {
 }
 
 /**
+ * Reads the sign from the text around the digits, and checks that the rest of
+ * it only names a currency.
+ */
+function readSign(
+  before: string,
+  after: string,
+  locale: string,
+  currency?: Currency,
+): boolean {
+  // "5.-" and "100/-" are prices without cents, not negative amounts
+  if (/^\s*[.,/]\s*-/.test(after)) {
+    throw new Error("Invalid characters in amount");
+  }
+
+  // Brackets around something else, as in "$5 (USD)", say nothing about a sign
+  const unwrap = (text: string) =>
+    text
+      .replace(/\uFF08/g, "(")
+      .replace(/\uFF09/g, ")")
+      .replace(/\(([^()]*)\)/g, " $1 ")
+      .replace(/\[([^[\]]*)\]/g, " $1 ")
+      // The hyphen in "US-Dollar" or "St.-Helena-Pfund" is not a minus
+      .replace(/([\p{L}\p{M}.])\s*\p{Pd}\s*(?=\p{L})/gu, "$1 ");
+  let prefix = unwrap(before);
+  let suffix = unwrap(after);
+  const inBrackets = prefix.includes("(") && suffix.includes(")");
+  if (inBrackets) {
+    prefix = prefix.replace("(", " ");
+    suffix = suffix.replace(")", " ");
+  }
+
+  const signs = `${prefix}${suffix}`.match(/[+-]/g) ?? [];
+  if (signs.length > 1) {
+    throw new Error("Invalid characters in amount: more than one sign");
+  }
+
+  for (const [signed, side] of [
+    [prefix, "before"],
+    [suffix, "after"],
+  ] as const) {
+    const text = signed.replace(/[+-]/, " ");
+    if (!isCurrencyText(text, locale, side, currency)) {
+      throw new Error(
+        `Invalid characters in amount: "${text.trim().slice(0, 40)}" is not a currency`,
+      );
+    }
+  }
+  return inBrackets || signs[0] === "-";
+}
+
+/**
  * Parses a locale-formatted string into a normalized decimal string.
  *
  * Handles locale-specific decimal separators (e.g., comma in German "1.234,56")
@@ -77,11 +128,14 @@ function assertOneAmount(text: string, group: string, decimal: string): void {
  * digits, and negatives written with a minus sign on either side, a Unicode
  * minus (as Swedish does), or accounting parentheses.
  *
+ * Around the amount, only currency symbols, codes and names are accepted. Other
+ * text can change the amount, as in "5k" or "1.5 million".
+ *
  * @param amount - The locale-formatted amount string (e.g., "1,234.56" or "1.234,56").
  * @param options - The locale options.
  * @returns A normalized decimal string (e.g., "1234.56").
- * @throws {Error} If the text is not one amount, as in "1e5", "12-34" or "$5 or $9", or if the
- * digit groups do not fit, as in "12,34" for en-US.
+ * @throws {Error} If the text is not one amount, as in "1e5", "5k", "12-34" or "$5 or $9", or if
+ * the digit groups do not fit, as in "12,34" or ",50" for en-US.
  * @example
  * parseLocaleString("1.234,56", { locale: "de-DE" }); // "1234.56"
  * parseLocaleString("1,234.56", { locale: "en-US" }); // "1234.56"
@@ -89,6 +143,14 @@ function assertOneAmount(text: string, group: string, decimal: string): void {
 export function parseLocaleString(
   amount: string,
   options: LocaleParseOptions,
+): string {
+  return normalizeAmount(amount, options);
+}
+
+function normalizeAmount(
+  amount: string,
+  options: LocaleParseOptions,
+  currency?: Currency,
 ): string {
   // Use Intl.NumberFormat to determine the locale's separators
   const parts = new Intl.NumberFormat(options.locale, {
@@ -116,10 +178,13 @@ export function parseLocaleString(
     );
   }
 
-  let normalized = asciiDigits(amount, options.locale).replace(
+  const normalized = asciiDigits(amount, options.locale).replace(
     /[\u2212\uFE63\uFF0D]/g,
     "-",
   );
+  if (!/\d/.test(normalized)) {
+    throw new Error("Invalid format: no digits in amount");
+  }
 
   // "1e5" or "12-34" is not one amount. Dropping the middle would invent one.
   if (/\d[eE][+-]?\d/.test(normalized)) {
@@ -130,34 +195,53 @@ export function parseLocaleString(
   }
 
   const first = normalized.search(/\d/);
-  const last = normalized.length - reversedSearch(normalized);
-  const isNegative =
-    normalized.slice(0, first === -1 ? undefined : first).includes("-") ||
-    normalized.slice(last).includes("-") ||
-    normalized.includes("(");
-  assertOneAmount(
-    normalized.slice(first, last),
-    groupSeparator,
-    decimalSeparator,
+  const last = lastDigit(normalized) + 1;
+  const digits = normalized.slice(first, last);
+  // Arabic and Hebrew amounts have invisible direction marks around the sign
+  let before = normalized.slice(0, first).replace(/\p{Cf}/gu, "");
+  const after = normalized.slice(last).replace(/\p{Cf}/gu, "");
+  assertOneAmount(digits, groupSeparator, decimalSeparator);
+
+  // ".50" has no digit before its separator. In "Rs.50" the dot belongs to the
+  // symbol, but nobody writes a code such as "USD." with one.
+  const separator = before.slice(-1);
+  let startsWithDecimal = false;
+  if ([".", ",", groupSeparator, decimalSeparator].includes(separator)) {
+    const word = /\p{L}+(?=\.$)/u.exec(before)?.[0];
+    const endsSymbol = word !== undefined && !isCurrencyCode(word);
+    // A separator for groups cannot come first: ",50" in en-US is not 50
+    if (!endsSymbol && !/\s/.test(separator)) {
+      if (separator !== decimalSeparator || !/^\d+$/.test(digits)) {
+        throw new Error("Invalid digit grouping in amount");
+      }
+      startsWithDecimal = true;
+      before = before.slice(0, -1);
+    }
+  }
+
+  const isNegative = readSign(
+    before,
+    // "1,234." is an amount that someone is still typing
+    after.replace(/^[.,](?![.,])(?!\s*-)/, ""),
+    options.locale,
+    currency,
   );
 
-  // A dot after a letter belongs to a symbol such as "Rs." or "kr."
-  normalized = normalized.replace(/(\p{L})\./gu, "$1");
-
-  // Separators go first. Some, like the Arabic ones, are neither dot nor comma.
-  normalized = normalized.split(groupSeparator).join("");
-  normalized = normalized.split(decimalSeparator).join(".");
-
-  // Whatever is left besides digits and separators is a symbol or whitespace
-  normalized = normalized.replace(/[^\d.,]/g, "");
-
-  return isNegative ? `-${normalized}` : normalized;
+  const number = digits
+    .split(groupSeparator)
+    .join("")
+    .split(decimalSeparator)
+    .join(".")
+    .replace(/[^\d.]/g, "");
+  return `${isNegative ? "-" : ""}${startsWithDecimal ? "." : ""}${number}`;
 }
 
 /**
  * Parses a locale-formatted amount string and converts it to Money minor units.
  *
  * This is a convenience function that combines locale parsing with currency validation.
+ * Knowing the currency, it also reads a symbol that looks like a short number word, such as the
+ * "K" of the Myanmar kyat after an amount.
  *
  * @param amount - The locale-formatted amount string.
  * @param currency - The currency to validate against.
@@ -172,7 +256,7 @@ export function parseLocaleToMinor(
   currency: Currency,
   options: LocaleParseOptions,
 ): bigint {
-  const normalized = parseLocaleString(amount, options);
+  const normalized = normalizeAmount(amount, options, currency);
   return parseToMinor(normalized, currency);
 }
 

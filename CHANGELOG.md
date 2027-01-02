@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `futureValue` and `presentValue` are exact. They used a float, which was up to $0.34 off for amounts below $5 million, and more for larger ones. `loan` and the functions based on it use an exact payment as well, which changes payments on loans above about $600 billion.
+- `parseLocaleString` and `parseLocaleToMinor` returned a wrong amount for text that they now refuse:
+  - `"5k"`, `"$1.5M"`, `"1.5 million"` and `"50%"` lost the text that changes the amount. Only currency symbols, codes and names are accepted around it now, so text such as `"Total: 5.00"` throws too.
+  - `",50"` in en-US and `".50"` in de-DE were read as 50.
+  - `"5.-"` and `"100/-"` were read as negative.
+- `parseLocaleString("$100.00 (USD)")` was negative because of the brackets. So were names with a hyphen, such as `"5 US-Dollar"`. Both are positive now, and `"USD.50"` is 0.50 instead of 50.
+- `parseLocaleString` throws for text without digits, instead of returning an empty string.
+- `Money.fromFloat` changed amounts of 16 digits or more: `12345678901234.56` became `12345678901234.60`. For currencies with 18 decimals, this also keeps the residue of a calculation: `0.1 + 0.2` ETH is `0.30000000000000004`.
+- `Rate.percent("7,25")` was read as 7%. Text with digits left over after the number now throws `InvalidArgumentError`. A suffix without digits, such as `%`, is still allowed.
+- `Rate.multiply`, `divide` and `periodic` are exact, and round the 18th decimal instead of cutting it off. An invalid factor throws `InvalidArgumentError` instead of a `RangeError`.
+
 ## [3.1.0] - 2026-12-28
 
 ### Added

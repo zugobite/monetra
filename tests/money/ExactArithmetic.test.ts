@@ -94,6 +94,36 @@ describe("percentages", () => {
   });
 });
 
+describe("Money.fromFloat with many digits", () => {
+  const text = (amount: number, currency: string) =>
+    Money.fromFloat(amount, currency, { suppressWarning: true }).toDecimalString();
+
+  it.each([
+    [12345678901234.56, "USD", "12345678901234.56"],
+    [-12345678901234.56, "USD", "-12345678901234.56"],
+    [9007199254740991, "JPY", "9007199254740991"],
+    [12345678.12345678, "BTC", "12345678.12345678"],
+    [1e15, "USD", "1000000000000000.00"],
+  ])("keeps every digit of %d %s", (amount, currency, expected) => {
+    expect(text(amount, currency)).toBe(expected);
+  });
+
+  it("still removes the residue of a calculation", () => {
+    expect(text(0.1 + 0.2, "USD")).toBe("0.30");
+    expect(text(1.005, "USD")).toBe("1.01");
+    const up = { suppressWarning: true, rounding: RoundingMode.CEIL };
+    expect(Money.fromFloat(0.1 + 0.2, "USD", up).minor).toBe(30n);
+    expect(Money.fromFloat(1.1 * 1.1 * 100, "JPY", up).minor).toBe(121n);
+  });
+
+  it("agrees with toFixed for amounts of 16 digits", () => {
+    for (let i = 0; i < 2000; i++) {
+      const amount = 10 ** 13 + i * 123456789.01;
+      expect(text(amount, "USD")).toBe(amount.toFixed(2));
+    }
+  });
+});
+
 describe("Money.fromFloat rounding", () => {
   const from = (amount: number, rounding?: RoundingMode) =>
     Money.fromFloat(amount, USD, { rounding, suppressWarning: true }).minor;
