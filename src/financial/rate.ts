@@ -1,12 +1,25 @@
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
-import { scaleMinor, toRational } from "../money/decimal";
+import {
+  divideRational,
+  Rational,
+  scaleMinor,
+  toRational,
+} from "../money/decimal";
 import { RoundingMode } from "../rounding/strategies";
 
 /**
  * Reads the number at the start of a string, ignoring a suffix such as "%".
+ * Digits in the suffix mean that the number was cut short: "7,25" is not 7.
  */
 function leadingNumber(value: number | string): number {
-  const parsed = typeof value === "string" ? parseFloat(value) : value;
+  let parsed = value as number;
+  if (typeof value === "string") {
+    const number =
+      /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)(\P{Nd}*)$/u.exec(
+        value,
+      );
+    parsed = number ? Number(number[1]) : NaN;
+  }
   if (!Number.isFinite(parsed)) {
     throw new InvalidArgumentError(`"${value}" is not a valid rate`);
   }
@@ -135,10 +148,10 @@ export class Rate {
    *
    * @param multiplier - The number to multiply by.
    * @returns A new Rate representing the product.
+   * @throws {InvalidArgumentError} If the multiplier is not a finite number.
    */
   multiply(multiplier: number): Rate {
-    const scaled = BigInt(Math.round(multiplier * Number(Rate.SCALE)));
-    return new Rate((this.decimalValue * scaled) / Rate.SCALE);
+    return this.scale(toRational(multiplier));
   }
 
   /**
@@ -146,10 +159,17 @@ export class Rate {
    *
    * @param divisor - The number to divide by.
    * @returns A new Rate representing the quotient.
+   * @throws {InvalidArgumentError} If the divisor is zero or not a finite number.
    */
   divide(divisor: number): Rate {
-    const scaled = BigInt(Math.round(divisor * Number(Rate.SCALE)));
-    return new Rate((this.decimalValue * Rate.SCALE) / scaled);
+    return this.scale(divideRational(toRational(1), toRational(divisor)));
+  }
+
+  /** Rounds once, at the 18th decimal. */
+  private scale(factor: Rational): Rate {
+    return new Rate(
+      scaleMinor(this.decimalValue, factor, RoundingMode.HALF_EVEN),
+    );
   }
 
   /**

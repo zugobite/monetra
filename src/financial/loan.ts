@@ -2,12 +2,13 @@ import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 import { Money } from "../money/Money";
 import { RoundingMode } from "../rounding/strategies";
 import {
-  computedToRational,
+  addRational,
   divideRational,
   Rational,
   scaleMinor,
   toRational,
 } from "../money/decimal";
+import { power } from "./power";
 
 export interface LoanScheduleEntry {
   period: number;
@@ -98,21 +99,33 @@ function resolveAmortization(options: LoanOptions): AmortizationState {
   }
   assertRateTerms(annualRate, periodsPerYear);
 
+  const periodicRate = exactPeriodicRate(annualRate, periodsPerYear);
   let payment: Money;
   if (annualRate === 0) {
     payment = principal.divide(periods, { rounding });
   } else {
     // PMT formula: P * r / (1 - (1+r)^-n)
-    // expm1/log1p keep the digits that 1 - (1+r)^-n loses when r is tiny.
-    const r = annualRate / periodsPerYear;
-    const multiplier = r / -Math.expm1(-periods * Math.log1p(r));
-    payment = scaleMoney(principal, computedToRational(multiplier), rounding);
+    const discount = power(
+      addRational(toRational(1), periodicRate),
+      toRational(-periods),
+      // A tiny rate leaves a discount close to 1, and little of it below
+      256 + periodicRate.denominator.toString(2).length,
+    );
+    const paidOff = {
+      numerator: discount.denominator - discount.numerator,
+      denominator: discount.denominator,
+    };
+    payment = scaleMoney(
+      principal,
+      divideRational(periodicRate, paidOff),
+      rounding,
+    );
   }
 
   return {
     principal,
     periods,
-    periodicRate: exactPeriodicRate(annualRate, periodsPerYear),
+    periodicRate,
     payment,
     rounding,
   };

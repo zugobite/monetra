@@ -62,6 +62,25 @@ export function computedToRational(value: number): Rational {
   return parseDecimal(value.toPrecision(COMPUTED_FLOAT_DIGITS));
 }
 
+/**
+ * The value of an amount given as a number, for a currency with this many
+ * decimals.
+ *
+ * Binary residue is removed as in {@link computedToRational}, unless 15 digits
+ * are too few to reach the minor unit. A large amount then keeps every digit
+ * that JavaScript prints: `12345678901234.56` has 16.
+ *
+ * @throws {InvalidArgumentError} If the value is not finite.
+ */
+export function amountToRational(value: number, decimals: number): Rational {
+  const exact = toRational(value);
+  const size = Math.abs(value);
+  const integerDigits = size < 1 ? 0 : Math.floor(Math.log10(size)) + 1;
+  return integerDigits + decimals > COMPUTED_FLOAT_DIGITS
+    ? exact
+    : computedToRational(value);
+}
+
 /** `a / b` as an exact fraction. */
 export function divideRational(a: Rational, b: Rational): Rational {
   if (b.numerator === 0n) {

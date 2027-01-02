@@ -269,6 +269,8 @@ static fromFloat(
 
 **Returns:** A new `Money` instance
 
+The number is read to 15 significant digits, which removes the residue of calculations such as `0.1 + 0.2`. When 15 digits are too few to reach the minor unit, every digit that JavaScript prints is kept: `12345678901234.56` stays exact. For a currency with 18 decimals that includes the residue.
+
 > **Warning:** Floating-point numbers can have precision issues. Prefer `Money.fromMajor()` with strings for exact values.
 
 **Examples:**

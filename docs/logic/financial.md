@@ -90,6 +90,8 @@ function futureValue(
 
 **Returns:** Future value as `Money`
 
+The result is exact and rounded once. If the term ends within a compounding period, the factor is irrational, and is calculated with more digits than the amount has.
+
 **Examples:**
 
 <details open>
@@ -2176,6 +2178,8 @@ console.log(monthly.toString());       // "1%"
 const factor = Rate.percent(10).compoundFactor(2);
 console.log(factor.toFixed(4));        // "1.2100" (1.10^2)
 ```
+
+`percent` and `decimal` accept text with a decimal point and an optional suffix, such as `"7.25%"`. They throw `InvalidArgumentError` for `"7,25"` and `"1,000"`, where part of the number would be lost.
 
 ### Other depreciation methods {#other-depreciation}
 

@@ -198,6 +198,17 @@ console.log(parseLocalized("1.234,56 €", "EUR", "de-DE").toDecimalString()); /
 console.log(parseLocalized("€ 999,99", "EUR", "de-DE").toDecimalString()); // "999.99"
 ```
 
+Next to the amount, only a sign, brackets around the whole amount, and the symbol, code or name of a currency are accepted. Other text can change the amount, so it throws. Ask the user to correct these:
+
+| Text | Why |
+| --- | --- |
+| `5k`, `$1.5M`, `1.5 million`, `50%` | The text changes the amount |
+| `100 (incl. VAT)`, `Total: 5.00` | The text is not a currency |
+| `,50` in en-US, `.50` in de-DE | A separator for thousands cannot come first |
+| `5.-`, `100/-` | A price without cents, but it also looks like a negative amount |
+
+`K`, `L`, `M`, `B` and `T` after an amount are refused as well, because `5 K` can be 5 kyat or 5,000. If you know the currency, `parseLocaleToMinor(text, currency, { locale })` accepts its own symbol and returns minor units.
+
 ### From Form Inputs
 
 ```typescript
