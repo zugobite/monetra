@@ -1,5 +1,5 @@
 import { Currency } from "../currency/Currency";
-import { getCurrency } from "../currency/registry";
+import { assertDecimals, getCurrency } from "../currency/registry";
 import { RoundingMode } from "../rounding/strategies";
 
 import { assertSameCurrency } from "./guards";
@@ -44,6 +44,7 @@ export class Money {
     if (typeof currency === "string") {
       return getCurrency(currency);
     }
+    assertDecimals(currency);
     // Keep a copy, so that editing the object later cannot change the amount
     return Object.isFrozen(currency)
       ? currency
@@ -175,7 +176,7 @@ export class Money {
    */
   static min(...values: Money[]): Money {
     if (values.length === 0)
-      throw new Error("At least one Money value required");
+      throw new InvalidArgumentError("At least one Money value required");
     return values.reduce((min, current) => {
       assertSameCurrency(min, current);
       return current.lessThan(min) ? current : min;
@@ -190,7 +191,7 @@ export class Money {
    */
   static max(...values: Money[]): Money {
     if (values.length === 0)
-      throw new Error("At least one Money value required");
+      throw new InvalidArgumentError("At least one Money value required");
     return values.reduce((max, current) => {
       assertSameCurrency(max, current);
       return current.greaterThan(max) ? current : max;
@@ -266,14 +267,14 @@ export class Money {
    * @param options - Options for rounding if the result is not an integer.
    * @returns A new Money instance representing the quotient.
    * @throws {RoundingRequiredError} If the result is fractional and no rounding mode is provided.
-   * @throws {Error} If divisor is zero.
+   * @throws {InvalidArgumentError} If divisor is zero.
    */
   divide(
     divisor: number | string,
     options?: { rounding?: RoundingMode },
   ): Money {
     if (divisor === 0 || divisor === "0") {
-      throw new Error("Division by zero");
+      throw new InvalidArgumentError("Division by zero");
     }
     const result = divide(this.minor, divisor, options?.rounding);
     return new Money(result, this.currency);
@@ -437,9 +438,15 @@ export class Money {
 
   /**
    * Splits the money into equal parts.
-   * @param parts - Number of parts.
+   * @param parts - Number of parts, a whole number of 1 or more.
+   * @throws {InvalidArgumentError} If it is anything else, such as the text "3".
    */
   split(parts: number): Money[] {
+    if (!Number.isSafeInteger(parts) || parts < 1) {
+      throw new InvalidArgumentError(
+        `The number of parts must be a whole number of 1 or more, not ${typeof parts === "string" ? `"${parts}"` : String(parts)}`,
+      );
+    }
     const ratios = Array(parts).fill(1);
     return this.allocate(ratios);
   }
@@ -469,7 +476,7 @@ export class Money {
    * @param max - The maximum Money value.
    * @returns A new Money instance clamped between min and max.
    * @throws {CurrencyMismatchError} If currencies don't match.
-   * @throws {Error} If min is greater than max.
+   * @throws {InvalidArgumentError} If min is greater than max.
    * @example
    * const price = Money.fromMajor("150", 'USD');
    * const clamped = price.clamp(Money.fromMajor("50", 'USD'), Money.fromMajor("100", 'USD'));
@@ -480,7 +487,7 @@ export class Money {
     assertSameCurrency(this, max);
 
     if (min.greaterThan(max)) {
-      throw new Error("Clamp min cannot be greater than max");
+      throw new InvalidArgumentError("Clamp min cannot be greater than max");
     }
 
     if (this.lessThan(min)) {

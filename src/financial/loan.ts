@@ -303,7 +303,7 @@ export function totalInterestFromSchedule(
   schedule: LoanScheduleEntry[],
 ): Money {
   if (schedule.length === 0) {
-    throw new Error("Schedule must have at least one entry");
+    throw new InvalidArgumentError("Schedule must have at least one entry");
   }
 
   const currency = schedule[0].interest.currency;

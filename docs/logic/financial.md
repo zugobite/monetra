@@ -1032,7 +1032,7 @@ function totalInterestFromSchedule(schedule: LoanScheduleEntry[]): Money;
 
 **Returns:** Total interest as `Money`
 
-**Throws:** `Error` if schedule is empty
+**Throws:** `InvalidArgumentError` if schedule is empty
 
 **Examples:**
 

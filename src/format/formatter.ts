@@ -1,4 +1,5 @@
 import { Money } from "../money/Money";
+import { amountStyle } from "./separators";
 
 /**
  * Options for formatting Money values.
@@ -75,25 +76,11 @@ export function format(money: Money, options?: FormatOptions): string {
     locale,
   );
 
-  // Get separators
-  // We use a dummy format to extract the decimal separator for the locale
-  const parts = new Intl.NumberFormat(locale, {
-    style: "decimal",
-    minimumFractionDigits: 1,
-  }).formatToParts(1.1);
-
-  const decimalSeparator =
-    parts.find((p) => p.type === "decimal")?.value || ".";
-
-  // Format integer part with grouping using Intl (supports BigInt)
-  const integerFormatted = new Intl.NumberFormat(locale, {
-    style: "decimal",
-    useGrouping: true,
-  }).format(integerPart);
-
+  const style = amountStyle(locale);
+  const integerFormatted = style.formatInteger(integerPart);
   const absString =
     decimals > 0
-      ? `${integerFormatted}${decimalSeparator}${fractionalStr}`
+      ? `${integerFormatted}${style.decimal}${fractionalStr}`
       : integerFormatted;
 
   if (!showSymbol) {

@@ -38,7 +38,7 @@ function getCurrency(code: string): Currency;
 
 **Returns:** `Currency` object
 
-**Throws:** Error if currency code is not registered
+**Throws:** `InvalidArgumentError` if currency code is not registered. Codes have to match exactly: `GBp` often means pence, so it is not read as `GBP`
 
 **Examples:**
 
@@ -98,7 +98,7 @@ function registerCurrency(currency: Currency): void;
 
 - `currency` - Currency definition object. It is frozen, because changing the decimals later would change the value of existing amounts
 
-**Throws:** `InvalidArgumentError` if the code is a built-in ISO 4217 currency and the decimals differ from the standard
+**Throws:** `InvalidArgumentError` if the code is a built-in ISO 4217 currency and the decimals differ from the standard, or if the decimals are not a whole number of zero or more. `Money` checks the decimals of a currency object in the same way
 
 **Examples:**
 
@@ -191,7 +191,7 @@ function defineToken(definition: {
 
 **Parameters:**
 
-- `code` - Token identifier (e.g., `"USDC"`, `"WETH"`)
+- `code` - Token identifier (e.g., `"USDC"`, `"WETH"`). It is stored in capitals. A token defined as `"wETH"` is found as `"wETH"` and as `"WETH"`, unless the capitals are a built-in ISO 4217 currency
 - `symbol` - Display symbol
 - `decimals` - Decimal precision (0-18)
 - `type` - Token category (default: `"custom"`)
@@ -440,6 +440,8 @@ class Converter {
 
 - `base` - Base currency code (e.g., `"USD"`)
 - `rates` - Exchange rates relative to base (e.g., `{ "EUR": 0.85 }` means 1 USD = 0.85 EUR). Each rate used in a conversion must be a finite number greater than zero. `convert` rejects `0` and negative rates. Rates are applied as exact fractions, read to 15 significant digits, and the result is rounded once to minor units with `HALF_EVEN`.
+
+**Throws:** `InvalidPrecisionError` if the target has the same code as the amount but other decimals. USDC has 6 decimals on Ethereum and 18 on BNB Chain. `MoneyBag.get()` does the same
 
 **Examples:**
 

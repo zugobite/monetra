@@ -1,7 +1,8 @@
 import { Money } from "./Money";
 import { Currency } from "../currency/Currency";
 import { Converter } from "./Converter";
-import { getCurrency } from "../currency/registry";
+import { assertSameCurrency } from "./guards";
+import { canonicalCode, getCurrency } from "../currency/registry";
 
 /**
  * A collection of Money objects in different currencies.
@@ -44,15 +45,18 @@ export class MoneyBag {
    * Gets the amount for a specific currency.
    * @param currency The currency to retrieve.
    * @returns The Money amount in that currency (or zero if not present).
+   * @throws {InvalidPrecisionError} If the bag has an amount with the same code but other decimals.
    */
   get(currency: Currency | string): Money {
-    const code = typeof currency === "string" ? currency : currency.code;
-    return (
-      this.contents.get(code) ||
-      Money.zero(
-        typeof currency === "string" ? getCurrency(currency) : currency,
-      )
-    );
+    if (typeof currency === "string") {
+      const amount = this.contents.get(canonicalCode(currency));
+      return amount ?? Money.zero(getCurrency(currency));
+    }
+    const zero = Money.zero(currency);
+    const amount = this.contents.get(currency.code);
+    if (!amount) return zero;
+    assertSameCurrency(amount, zero);
+    return amount;
   }
 
   /**

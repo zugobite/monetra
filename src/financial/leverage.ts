@@ -1,5 +1,6 @@
 import { Money } from "../money/Money";
 import { assertSameCurrency } from "../money/guards";
+import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 
 /**
  *  Input parameters for calculating all leverage ratios
@@ -29,12 +30,12 @@ export interface LeverageResult {
  * @param totalDebt - Total liabilities
  * @param totalEquity - Total shareholders' equity
  * @returns The D/E ratio as a number
- * @throws {Error} If totalEquity is zero
+ * @throws {InvalidArgumentError} If totalEquity is zero
  */
 export function debtToEquity(totalDebt: Money, totalEquity: Money): number {
   assertSameCurrency(totalDebt, totalEquity);
   if (totalEquity.isZero()) {
-    throw new Error("Total equity cannot be zero");
+    throw new InvalidArgumentError("Total equity cannot be zero");
   }
   return Number(totalDebt.minor) / Number(totalEquity.minor);
 }
@@ -46,12 +47,12 @@ export function debtToEquity(totalDebt: Money, totalEquity: Money): number {
  * @param totalDebt - Total liabilities
  * @param totalAssets - Total assets
  * @returns The Debt-to-Assets ratio as a number
- * @throws {Error} If totalAssets is zero
+ * @throws {InvalidArgumentError} If totalAssets is zero
  */
 export function debtToAssets(totalDebt: Money, totalAssets: Money): number {
   assertSameCurrency(totalDebt, totalAssets);
   if (totalAssets.isZero()) {
-    throw new Error("Total assets cannot be zero");
+    throw new InvalidArgumentError("Total assets cannot be zero");
   }
   return Number(totalDebt.minor) / Number(totalAssets.minor);
 }
@@ -79,7 +80,7 @@ export function interestCoverage(ebit: Money, interestExpense: Money): number {
  * @param totalAssets - Total assets
  * @param totalEquity - Total shareholders' equity
  * @returns The Equity Multiplier ratio as a number
- * @throws {Error} If total Equity is zero
+ * @throws {InvalidArgumentError} If total Equity is zero
  */
 export function equityMultiplier(
   totalAssets: Money,
@@ -87,7 +88,7 @@ export function equityMultiplier(
 ): number {
   assertSameCurrency(totalAssets, totalEquity);
   if (totalEquity.isZero()) {
-    throw new Error("Total equity cannot be zero");
+    throw new InvalidArgumentError("Total equity cannot be zero");
   }
   return Number(totalAssets.minor) / Number(totalEquity.minor);
 }

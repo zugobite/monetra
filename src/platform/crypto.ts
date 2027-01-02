@@ -1,5 +1,6 @@
 import * as nodeCrypto from "crypto";
 import { sha256Hex } from "./sha256";
+import { MonetraError, MonetraErrorCode } from "../errors/BaseError";
 
 // package.json maps "crypto" to an empty module for browser bundles, so every
 // member has to be checked before use.
@@ -95,5 +96,8 @@ export function randomId(): string {
       .join("-");
   }
 
-  throw new Error("No source of secure random values is available");
+  throw new MonetraError(
+    "No source of secure random values is available",
+    MonetraErrorCode.UNSUPPORTED_ENVIRONMENT,
+  );
 }

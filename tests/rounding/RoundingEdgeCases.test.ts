@@ -8,10 +8,10 @@ describe("Rounding Edge Cases", () => {
                 divideWithRounding(100n, 0n, RoundingMode.HALF_UP);
                 throw new Error("Expected divideWithRounding to throw");
             } catch (err) {
-                // This should be the explicit Error thrown by divideWithRounding,
+                // This should be the explicit error thrown by divideWithRounding,
                 // not the runtime RangeError BigInt would throw.
                 expect(err).toBeInstanceOf(Error);
-                expect((err as Error).name).toBe("Error");
+                expect((err as Error).name).toBe("InvalidArgumentError");
                 expect((err as Error).message).toBe("Division by zero");
             }
         });

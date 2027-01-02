@@ -211,7 +211,7 @@ const cashEntries = ledger.query({ accountId: "cash" });
 // Filter by date range
 const januaryEntries = ledger.query({
   fromDate: new Date("2024-01-01"),
-  toDate: new Date("2024-01-31"),
+  toDate: new Date("2024-01-31T23:59:59.999Z"), // UTC, the whole last day
 });
 
 // Filter by reference

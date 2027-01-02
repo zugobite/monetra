@@ -1,9 +1,12 @@
 import { TokenDefinition } from "./types";
-import { registerCurrency } from "../currency/registry";
+import { addAlias, registerCurrency } from "../currency/registry";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 
 /**
  * Defines a custom token that can be used with Money.
+ *
+ * The code is stored in capitals. Afterwards, the token is found by that code
+ * and by the spelling given here: `wETH` or `WETH`.
  *
  * @example
  * const ETH = defineToken({
@@ -27,10 +30,12 @@ export function defineToken(definition: {
   standard?: string;
   coingeckoId?: string;
 }): TokenDefinition {
-  if (!definition.code) throw new Error("Token definition requires a code");
-  if (!definition.symbol) throw new Error("Token definition requires a symbol");
+  if (!definition.code)
+    throw new InvalidArgumentError("Token definition requires a code");
+  if (!definition.symbol)
+    throw new InvalidArgumentError("Token definition requires a symbol");
   if (definition.decimals === undefined)
-    throw new Error("Token definition requires decimals");
+    throw new InvalidArgumentError("Token definition requires decimals");
   if (!Number.isInteger(definition.decimals) || definition.decimals < 0)
     throw new InvalidArgumentError(
       "Token decimals must be a non-negative integer",
@@ -50,6 +55,7 @@ export function defineToken(definition: {
 
   // Register so it can be used with currency codes
   registerCurrency(token);
+  addAlias(definition.code, token.code);
 
   return Object.freeze(token);
 }

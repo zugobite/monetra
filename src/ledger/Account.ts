@@ -1,5 +1,6 @@
 import { Money } from "../money/Money";
 import { Currency } from "../currency/Currency";
+import { MonetraError, MonetraErrorCode } from "../errors/BaseError";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 import { registeredCode } from "./currency";
 
@@ -302,9 +303,10 @@ export class Account {
 
   private validateCurrency(amount: Money): void {
     if (amount.currency.code !== this.currency) {
-      throw new Error(
+      throw new MonetraError(
         `Currency mismatch: Account "${this.name}" uses ${this.currency}, ` +
           `but received ${amount.currency.code}`,
+        MonetraErrorCode.CURRENCY_MISMATCH,
       );
     }
   }

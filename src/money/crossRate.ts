@@ -1,4 +1,5 @@
 import { Currency } from "../currency/Currency";
+import { canonicalCode } from "../currency/registry";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 
 /**
@@ -290,7 +291,7 @@ function currencyCode(currency: Currency | string): string {
     if (currency.length === 0) {
       throw new InvalidArgumentError("Currency code must not be empty");
     }
-    return currency;
+    return canonicalCode(currency);
   }
   if (
     currency === null ||

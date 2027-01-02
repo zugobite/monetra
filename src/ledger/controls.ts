@@ -1,3 +1,4 @@
+import { MonetraError, MonetraErrorCode } from "../errors/BaseError";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 import { Money } from "../money/Money";
 import { JournalMetadata } from "./JournalEntry";
@@ -24,9 +25,9 @@ export interface PostingControls {
 }
 
 /** Thrown when an entry does not meet the posting controls. */
-export class PostingControlError extends Error {
+export class PostingControlError extends MonetraError {
   constructor(message: string) {
-    super(message);
+    super(message, MonetraErrorCode.POSTING_CONTROL);
     this.name = "PostingControlError";
   }
 }

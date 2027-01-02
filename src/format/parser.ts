@@ -1,6 +1,8 @@
 import { Currency } from "../currency/Currency";
 import { InvalidPrecisionError } from "../errors";
 import { isCurrencyCode, isCurrencyText } from "./currencyText";
+import { amountStyle } from "./separators";
+import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 
 /**
  * Options for locale-aware parsing.
@@ -26,7 +28,7 @@ function asciiDigits(amount: string, locale: string): string {
   }
   // Leaving a digit of some other script would drop it from the amount later
   if (foreignDigit.test(result)) {
-    throw new Error("Invalid characters in amount");
+    throw new InvalidArgumentError("Invalid characters in amount");
   }
   return result;
 }
@@ -51,12 +53,12 @@ function assertOneAmount(text: string, group: string, decimal: string): void {
     .replace(/[\s'\u2019]/g, " ")
     .split(decimal);
   if (fractions.length > 1 || fractions.some((part) => !/^\d*$/.test(part))) {
-    throw new Error("Invalid characters in amount");
+    throw new InvalidArgumentError("Invalid characters in amount");
   }
 
   const groups = integer.split(" ");
   if (groups.some((part) => !/^\d*$/.test(part))) {
-    throw new Error("Invalid characters in amount");
+    throw new InvalidArgumentError("Invalid characters in amount");
   }
   const validGroups =
     groups.length === 1 ||
@@ -65,7 +67,7 @@ function assertOneAmount(text: string, group: string, decimal: string): void {
       // Indian and similar formats group by two: 12,34,567
       groups.slice(1).every((part) => part.length === 2 || part.length === 3));
   if (!validGroups) {
-    throw new Error("Invalid digit grouping in amount");
+    throw new InvalidArgumentError("Invalid digit grouping in amount");
   }
 }
 
@@ -81,7 +83,7 @@ function readSign(
 ): boolean {
   // "5.-" and "100/-" are prices without cents, not negative amounts
   if (/^\s*[.,/]\s*-/.test(after)) {
-    throw new Error("Invalid characters in amount");
+    throw new InvalidArgumentError("Invalid characters in amount");
   }
 
   // Brackets around something else, as in "$5 (USD)", say nothing about a sign
@@ -103,7 +105,9 @@ function readSign(
 
   const signs = `${prefix}${suffix}`.match(/[+-]/g) ?? [];
   if (signs.length > 1) {
-    throw new Error("Invalid characters in amount: more than one sign");
+    throw new InvalidArgumentError(
+      "Invalid characters in amount: more than one sign",
+    );
   }
 
   for (const [signed, side] of [
@@ -112,7 +116,7 @@ function readSign(
   ] as const) {
     const text = signed.replace(/[+-]/, " ");
     if (!isCurrencyText(text, locale, side, currency)) {
-      throw new Error(
+      throw new InvalidArgumentError(
         `Invalid characters in amount: "${text.trim().slice(0, 40)}" is not a currency`,
       );
     }
@@ -134,7 +138,7 @@ function readSign(
  * @param amount - The locale-formatted amount string (e.g., "1,234.56" or "1.234,56").
  * @param options - The locale options.
  * @returns A normalized decimal string (e.g., "1234.56").
- * @throws {Error} If the text is not one amount, as in "1e5", "5k", "12-34" or "$5 or $9", or if
+ * @throws {InvalidArgumentError} If the text is not one amount, as in "1e5", "5k", "12-34" or "$5 or $9", or if
  * the digit groups do not fit, as in "12,34" or ",50" for en-US.
  * @example
  * parseLocaleString("1.234,56", { locale: "de-DE" }); // "1234.56"
@@ -152,28 +156,14 @@ function normalizeAmount(
   options: LocaleParseOptions,
   currency?: Currency,
 ): string {
-  // Use Intl.NumberFormat to determine the locale's separators
-  const parts = new Intl.NumberFormat(options.locale, {
-    style: "decimal",
-    minimumFractionDigits: 1,
-    useGrouping: true,
-  }).formatToParts(1234.5);
-
-  let decimalSeparator = ".";
-  let groupSeparator = ",";
-
-  for (const part of parts) {
-    if (part.type === "decimal") {
-      decimalSeparator = part.value;
-    } else if (part.type === "group") {
-      groupSeparator = part.value;
-    }
-  }
+  const style = amountStyle(options.locale);
+  const groupSeparator = style.group;
+  let decimalSeparator = style.decimal;
 
   // Handle the case where group and decimal separators are the same
   // (shouldn't happen, but be defensive)
   if (groupSeparator === decimalSeparator) {
-    throw new Error(
+    throw new InvalidArgumentError(
       `Invalid locale configuration: group and decimal separators are the same for locale ${options.locale}`,
     );
   }
@@ -183,15 +173,15 @@ function normalizeAmount(
     "-",
   );
   if (!/\d/.test(normalized)) {
-    throw new Error("Invalid format: no digits in amount");
+    throw new InvalidArgumentError("Invalid format: no digits in amount");
   }
 
   // "1e5" or "12-34" is not one amount. Dropping the middle would invent one.
   if (/\d[eE][+-]?\d/.test(normalized)) {
-    throw new Error("Scientific notation not supported");
+    throw new InvalidArgumentError("Scientific notation not supported");
   }
   if (/\d(?:\p{L}|-)+\d/u.test(normalized)) {
-    throw new Error("Invalid characters in amount");
+    throw new InvalidArgumentError("Invalid characters in amount");
   }
 
   const first = normalized.search(/\d/);
@@ -200,6 +190,15 @@ function normalizeAmount(
   // Arabic and Hebrew amounts have invisible direction marks around the sign
   let before = normalized.slice(0, first).replace(/\p{Cf}/gu, "");
   const after = normalized.slice(last).replace(/\p{Cf}/gu, "");
+  // Someone in fr-CH may type 12,50, although amounts are written as 12.50
+  const { otherDecimal } = style;
+  if (
+    otherDecimal !== undefined &&
+    (digits.includes(otherDecimal) || before.endsWith(otherDecimal)) &&
+    !digits.includes(decimalSeparator)
+  ) {
+    decimalSeparator = otherDecimal;
+  }
   assertOneAmount(digits, groupSeparator, decimalSeparator);
 
   // ".50" has no digit before its separator. In "Rs.50" the dot belongs to the
@@ -212,7 +211,7 @@ function normalizeAmount(
     // A separator for groups cannot come first: ",50" in en-US is not 50
     if (!endsSymbol && !/\s/.test(separator)) {
       if (separator !== decimalSeparator || !/^\d+$/.test(digits)) {
-        throw new Error("Invalid digit grouping in amount");
+        throw new InvalidArgumentError("Invalid digit grouping in amount");
       }
       startsWithDecimal = true;
       before = before.slice(0, -1);
@@ -270,28 +269,28 @@ export function parseLocaleToMinor(
  * @param amount - The amount string (e.g., "10.50").
  * @param currency - The currency to validate against.
  * @returns The amount in minor units as a BigInt.
- * @throws {Error} If the format is invalid (scientific notation, non-numeric chars).
+ * @throws {InvalidArgumentError} If the format is invalid (scientific notation, non-numeric chars).
  * @throws {InvalidPrecisionError} If the precision exceeds the currency's decimals.
  */
 export function parseToMinor(amount: string, currency: Currency): bigint {
   // Validate format
   if (/[eE]/.test(amount)) {
-    throw new Error("Scientific notation not supported");
+    throw new InvalidArgumentError("Scientific notation not supported");
   }
 
   // Reject ambiguous separators (commas, spaces, etc.)
   if (/[^0-9.-]/.test(amount)) {
-    throw new Error("Invalid characters in amount");
+    throw new InvalidArgumentError("Invalid characters in amount");
   }
 
   // Reject inputs with no digits (e.g. "-" or "")
   if (!/[0-9]/.test(amount)) {
-    throw new Error("Invalid format");
+    throw new InvalidArgumentError("Invalid format");
   }
 
   const parts = amount.split(".");
   if (parts.length > 2) {
-    throw new Error("Invalid format: multiple decimal points");
+    throw new InvalidArgumentError("Invalid format: multiple decimal points");
   }
 
   const integerPart = parts[0];
@@ -299,7 +298,7 @@ export function parseToMinor(amount: string, currency: Currency): bigint {
 
   // A minus sign can only come first. BigInt() would accept ".-5" as -5
   if (!/^-?\d*$/.test(integerPart) || !/^\d*$/.test(fractionalPart)) {
-    throw new Error("Invalid format: misplaced minus sign");
+    throw new InvalidArgumentError("Invalid format: misplaced minus sign");
   }
 
   if (fractionalPart.length > currency.decimals) {

@@ -1,5 +1,9 @@
 import { Currency } from "../currency/Currency";
-import { getCurrency, isCurrencyRegistered } from "../currency/registry";
+import {
+  canonicalCode,
+  getCurrency,
+  isCurrencyRegistered,
+} from "../currency/registry";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 import { InvalidPrecisionError } from "../errors/InvalidPrecisionError";
 
@@ -14,7 +18,7 @@ import { InvalidPrecisionError } from "../errors/InvalidPrecisionError";
  * @throws {InvalidPrecisionError} If it is registered with other decimals.
  */
 export function registeredCode(currency: string | Currency): string {
-  if (typeof currency === "string") return currency;
+  if (typeof currency === "string") return canonicalCode(currency);
   const { code, decimals } = currency;
   if (!isCurrencyRegistered(code)) {
     throw new InvalidArgumentError(
@@ -27,5 +31,5 @@ export function registeredCode(currency: string | Currency): string {
       `${code} is registered with ${registered.decimals} decimals, not ${decimals}`,
     );
   }
-  return code;
+  return canonicalCode(code);
 }

@@ -1,5 +1,6 @@
 import { RoundingMode, divideWithRounding } from "../rounding";
 import { RoundingRequiredError } from "../errors";
+import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 
 /**
  * Adds two BigInt values.
@@ -69,7 +70,7 @@ export function divide(
 ): bigint {
   // An empty divisor counts as zero.
   if (typeof divisor === "string" && divisor.trim() === "") {
-    throw new Error("Division by zero");
+    throw new InvalidArgumentError("Division by zero");
   }
 
   const { numerator, denominator } = parseMultiplier(divisor);
@@ -109,10 +110,10 @@ function parseMultiplier(multiplier: string | number): {
 
   // `\d+\.?\d*` would take quadratic time on a long run of digits
   if (/^[+-]?(\d+(\.\d*)?|\.\d+)[eE]/.test(s)) {
-    throw new Error("Scientific notation not supported");
+    throw new InvalidArgumentError("Scientific notation not supported");
   }
   if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s)) {
-    throw new Error("Invalid number format");
+    throw new InvalidArgumentError("Invalid number format");
   }
 
   const dot = s.indexOf(".");

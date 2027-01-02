@@ -1,5 +1,5 @@
 import { Currency } from "../currency/Currency";
-import { getCurrency } from "../currency/registry";
+import { assertDecimals, getCurrency } from "../currency/registry";
 import { InvalidArgumentError } from "../errors";
 import { RoundingMode } from "../rounding";
 import { Money } from "./Money";
@@ -199,6 +199,7 @@ function resolveCurrency(currency: Currency | string): Currency {
   if (!currency || typeof currency.code !== "string") {
     throw new InvalidArgumentError("Target currency is required");
   }
+  assertDecimals(currency);
   return currency;
 }
 
