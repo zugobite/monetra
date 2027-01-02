@@ -56,6 +56,15 @@ describe("text around an amount", () => {
   });
 
   it.each([
+    ["1 dollar", "1"],
+    ["1 US dollar", "1"],
+    ["5 euro", "5"],
+    ["5 euros", "5"],
+  ])("reads the name in %j, singular or plural", (text, expected) => {
+    expect(read(text)).toBe(expected);
+  });
+
+  it.each([
     ["5k", "en-US"],
     ["5 K", "en-US"],
     ["$1.5M", "en-US"],
@@ -146,6 +155,27 @@ describe("amounts that format() wrote", () => {
           for (const options of [{}, { accounting: true }, { display: "code" }, { display: "name" }] as const) {
             const text = Money.fromMinor(minor, currency).format({ locale, ...options });
             expect(parseLocaleToMinor(text, currency, { locale }), text).toBe(minor);
+          }
+        }
+      }
+    },
+  );
+
+  it.each(["en-US", "de-DE", "sv-SE", "pl-PL", "ru-RU"])(
+    "are read in %s with the currency name for any number of decimals",
+    (locale) => {
+      for (const currency of Object.values(CURRENCIES)) {
+        for (const minimumFractionDigits of [0, 2]) {
+          const formatter = new Intl.NumberFormat(locale, {
+            style: "currency",
+            currency: currency.code,
+            currencyDisplay: "name",
+            minimumFractionDigits,
+            maximumFractionDigits: 2,
+          });
+          for (const amount of [1, 2, 5]) {
+            const text = formatter.format(amount);
+            expect(Number(read(text, locale)), text).toBe(amount);
           }
         }
       }

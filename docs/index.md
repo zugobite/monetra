@@ -197,6 +197,7 @@ Monetra is designed for applications that require financial precision and audita
 
 ### Guides
 
+- [Upgrading to 4.0](./guides/upgrading-to-4.0.md) - What changed since 3.1.0, and what to check first
 - [Upgrading to 3.0](./guides/upgrading-to-3.0.md) - What changed since 2.3.0, and what to check first
 - [Allocation & Splitting](./guides/allocation.md)
 - [Formatting & Parsing](./guides/formatting.md)
