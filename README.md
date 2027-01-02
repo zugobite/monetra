@@ -287,6 +287,7 @@ Full documentation is available in the [docs](docs/index.md) directory:
 
 **Guides & Best Practices**
 
+- [Upgrading to 4.0](docs/guides/upgrading-to-4.0.md)
 - [Upgrading to 3.0](docs/guides/upgrading-to-3.0.md)
 - [Precise Allocation (Splitting)](docs/guides/allocation.md)
 - [Handling Custom Tokens](docs/guides/custom-tokens.md)

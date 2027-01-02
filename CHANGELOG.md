@@ -7,31 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2027-01-02
+
+This version corrects wrong amounts, and has breaking changes: some input that gave a wrong result now throws, and some results differ. Read the [upgrade guide](docs/guides/upgrading-to-4.0.md) first. Stored ledger snapshots load without changes.
+
+### Added
+
+- Error codes for the ledger and for calculations without a result, such as `UNBALANCED_ENTRY` and `NO_CONVERGENCE`. The [error handling guide](docs/guides/error-handling.md) lists them all.
+- An [upgrade guide](docs/guides/upgrading-to-4.0.md) from 3.x.
+
+### Changed
+
+- `Ledger.query({ from, to })` used the time of recording. It uses `metadata.timestamp` now, so imported and backdated transactions are found in the period they belong to. Check reports that relied on the old result.
+- Amounts use the separators for money instead of those for plain numbers: `1'234.50 CHF` in fr-CH and `€ 1.234.567,50` in de-AT. A few languages, such as Marathi and Tamil, group digits differently too, as `Intl` does. `parseLocaleString` reads the new and the old form.
+- Every error extends `MonetraError` and has a code, as the documentation said. Most messages are the same. Errors that were a plain `Error` have another `name` now, mostly `InvalidArgumentError`.
+- The ledger errors, such as `UnbalancedEntryError`, extend `MonetraError` and have their own codes.
+
 ### Fixed
 
-- `futureValue` and `presentValue` are exact. They used a float, which was up to $0.34 off for amounts below $5 million, and more for larger ones. `loan` and the functions based on it use an exact payment as well, which changes payments on loans above about $600 billion.
+- `futureValue` and `presentValue` are exact. They used a float, so large amounts could be off: $10 million at 9% for 40 years with daily interest was one cent too high. Below $5 million, results were rarely off by a cent, or by more at extreme rates and terms. `loan` and the functions based on it use an exact payment as well, which can change payments on loans above about $100 billion.
 - `parseLocaleString` and `parseLocaleToMinor` returned a wrong amount for text that they now refuse:
-  - `"5k"`, `"$1.5M"`, `"1.5 million"` and `"50%"` lost the text that changes the amount. Only currency symbols, codes and names are accepted around it now, so text such as `"Total: 5.00"` throws too.
+  - `"5k"`, `"$1.5M"`, `"1.5 million"` and `"50%"` lost the text that changes the amount. Only currency symbols, codes and names in the language of the locale are accepted around it now, so text such as `"Total: 5.00"` throws too.
   - `",50"` in en-US and `".50"` in de-DE were read as 50.
   - `"5.-"` and `"100/-"` were read as negative.
-- `parseLocaleString("$100.00 (USD)")` was negative because of the brackets. So were names with a hyphen, such as `"5 US-Dollar"`. Both are positive now, and `"USD.50"` is 0.50 instead of 50.
+- `parseLocaleString("$100.00 (USD)")` was negative because of the brackets. So were names with a hyphen, such as the German `"5 US-Dollar"`. Both are positive now, and `"USD.50"` is 0.50 instead of 50.
 - `parseLocaleString` throws for text without digits, instead of returning an empty string.
 - `Money.fromFloat` changed amounts of 16 digits or more: `12345678901234.56` became `12345678901234.60`. For currencies with 18 decimals, this also keeps the residue of a calculation: `0.1 + 0.2` ETH is `0.30000000000000004`.
 - `Rate.percent("7,25")` was read as 7%. Text with digits left over after the number now throws `InvalidArgumentError`. A suffix without digits, such as `%`, is still allowed.
 - `Rate.multiply`, `divide` and `periodic` are exact, and round the 18th decimal instead of cutting it off. An invalid factor throws `InvalidArgumentError` instead of a `RangeError`.
 - `Ledger.record` and `recordAsync` accepted an amount with the code of the ledger but other decimals, such as USDC with 18. After that, `getBalance` and `snapshot` always threw. The amount is refused now.
-- `Ledger.query({ from, to })` used the time of recording. It uses `metadata.timestamp` now, so imported and backdated transactions are found in the period they belong to. Check reports that relied on the old result.
 - `DoubleEntryLedger.void` dated the reversal of a future entry today, so reports in between showed negative amounts. Without a `date`, the reversal is never earlier than the entry.
 - Ledger metadata that cannot be stored is refused when it is recorded: a BigInt, an object that contains itself, and objects without fields, such as a promise. A class instance is copied, so changing it later no longer makes `verify()` fail. Stored snapshots still load.
 - `Ledger`, `DoubleEntryLedger` and `Account` refuse a currency object that is not registered, or is registered with other decimals. Before, a later call failed, or used the registered decimals.
 - `createAccounts` adds no accounts when one of them is not valid.
-- Amounts use the separators for money instead of those for plain numbers: `1'234.50 CHF` in fr-CH and `€ 1.234.567,50` in de-AT. A few languages, such as Marathi and Tamil, group digits differently too, as `Intl` does. `parseLocaleString` reads the new and the old form.
 - A token defined with lowercase letters, such as `wETH`, is found by that code. Its stored code stays in capitals.
 - `registerCurrency`, and every function that takes a currency object, refuse decimals that are not a whole number of zero or more.
 - `Converter.convert` and `MoneyBag.get` throw `InvalidPrecisionError` when the code matches but the decimals differ. They returned an amount with the wrong decimals.
 - `Money.split` refuses anything but a whole number of 1 or more. `split("3")` returned one part.
-- Every error extends `MonetraError` and has a code, as the documentation said. Messages are the same. Errors that were a plain `Error` have another `name` now, mostly `InvalidArgumentError`.
-- The ledger errors, such as `UnbalancedEntryError`, extend `MonetraError` and have their own codes.
 - The date range examples in the documentation left out the last day.
 
 ## [3.1.0] - 2026-12-28
