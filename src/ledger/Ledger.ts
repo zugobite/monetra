@@ -26,6 +26,7 @@ import {
   reviveMoney,
   storableCopy,
 } from "./restore";
+import { MonetraError, MonetraErrorCode } from "../errors/BaseError";
 
 /**
  * Current snapshot format version.
@@ -271,13 +272,16 @@ export class Ledger {
    * Accepts the object returned by `snapshot()`, or that object after
    * `JSON.stringify` and `JSON.parse`.
    *
-   * @throws {Error} If the hash chain, currency, or balance does not match. The
+   * @throws {MonetraError} If the hash chain, currency, or balance does not match. The
    * `checksum` field is not checked.
    */
   static fromSnapshot(snapshot: LedgerSnapshot): Ledger {
     const ledger = Ledger.revive(snapshot);
     if (!verifyChainSync(ledger.entries) || !ledger.matches(snapshot)) {
-      throw new Error(INTEGRITY_ERROR);
+      throw new MonetraError(
+        INTEGRITY_ERROR,
+        MonetraErrorCode.LEDGER_INTEGRITY,
+      );
     }
     return ledger;
   }
@@ -289,7 +293,10 @@ export class Ledger {
   static async fromSnapshotAsync(snapshot: LedgerSnapshot): Promise<Ledger> {
     const ledger = Ledger.revive(snapshot);
     if (!(await verifyChain(ledger.entries)) || !ledger.matches(snapshot)) {
-      throw new Error(INTEGRITY_ERROR);
+      throw new MonetraError(
+        INTEGRITY_ERROR,
+        MonetraErrorCode.LEDGER_INTEGRITY,
+      );
     }
     return ledger;
   }

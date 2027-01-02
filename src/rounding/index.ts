@@ -1,4 +1,5 @@
 import { RoundingMode } from "./strategies";
+import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 
 export * from "./strategies";
 
@@ -8,7 +9,7 @@ export function divideWithRounding(
   mode: RoundingMode,
 ): bigint {
   if (denominator === 0n) {
-    throw new Error("Division by zero");
+    throw new InvalidArgumentError("Division by zero");
   }
 
   const quotient = numerator / denominator;
@@ -63,6 +64,6 @@ export function divideWithRounding(
       // Truncate towards zero (simply return the quotient without adjustment)
       return quotient;
     default:
-      throw new Error(`Unsupported rounding mode: ${mode}`);
+      throw new InvalidArgumentError(`Unsupported rounding mode: ${mode}`);
   }
 }

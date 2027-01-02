@@ -1,9 +1,14 @@
 import { Money } from "./Money";
 import { Currency } from "../currency/Currency";
-import { getCurrency } from "../currency/registry";
+import {
+  assertDecimals,
+  canonicalCode,
+  getCurrency,
+} from "../currency/registry";
 import { InvalidArgumentError } from "../errors";
 import { RoundingMode, divideWithRounding } from "../rounding";
 import { computedToRational, Rational } from "./decimal";
+import { assertSameCurrency } from "./guards";
 
 /**
  * Handles currency conversion using exchange rates.
@@ -25,13 +30,15 @@ export class Converter {
    *                Example: { "EUR": 0.85, "GBP": 0.75 } (where 1 Base = 0.85 EUR).
    */
   constructor(base: string, rates: Record<string, number>) {
-    this.base = base;
+    this.base = canonicalCode(base);
     this.rates = { ...rates };
+    for (const [spelling, rate] of Object.entries(rates)) {
+      const code = canonicalCode(spelling);
+      if (this.rates[code] === undefined) this.rates[code] = rate;
+    }
 
     // Ensure base rate is 1
-    if (this.rates[base] === undefined) {
-      this.rates[base] = 1;
-    }
+    if (this.rates[this.base] === undefined) this.rates[this.base] = 1;
   }
 
   /**
@@ -40,7 +47,8 @@ export class Converter {
    * @param money - The Money object to convert.
    * @param toCurrency - The target currency (code or object).
    * @returns A new Money object in the target currency.
-   * @throws {Error} If exchange rates are missing.
+   * @throws {InvalidArgumentError} If exchange rates are missing.
+   * @throws {InvalidPrecisionError} If the target has the same code as the amount but other decimals.
    * @throws {InvalidArgumentError} If a rate used in the conversion is not a finite number greater than zero.
    */
   convert(money: Money, toCurrency: Currency | string): Money {
@@ -48,14 +56,17 @@ export class Converter {
       typeof toCurrency === "string" ? getCurrency(toCurrency) : toCurrency;
 
     if (money.currency.code === targetCurrency.code) {
+      // USDC has 6 decimals on Ethereum and 18 on BNB Chain
+      assertSameCurrency(money, Money.zero(targetCurrency));
       return money;
     }
+    assertDecimals(targetCurrency);
 
     const fromRate = this.rational(money.currency.code);
     const toRate = this.rational(targetCurrency.code);
 
     if (fromRate === undefined || toRate === undefined) {
-      throw new Error(
+      throw new InvalidArgumentError(
         `Exchange rate missing for conversion from ${money.currency.code} to ${targetCurrency.code}`,
       );
     }

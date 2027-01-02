@@ -902,7 +902,7 @@ split(parts: number): Money[]
 
 **Parameters:**
 
-- `parts` - Number of parts to split into (must be positive integer)
+- `parts` - Number of parts to split into. Anything but a whole number of 1 or more throws `InvalidArgumentError`, also the text `"3"` from a form
 
 **Returns:** Array of `Money` instances totaling the original amount
 

@@ -390,13 +390,15 @@ query(options?: JournalQueryOptions): JournalEntry[]
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `accountId` | `string` | Filter by account |
-| `fromDate` | `Date` | Entries on or after date |
-| `toDate` | `Date` | Entries on or before date |
+| `fromDate` | `Date` | Entries from this moment on |
+| `toDate` | `Date` | Entries up to and including this moment |
 | `reference` | `string` | Filter by reference |
 | `tags` | `string[]` | Filter by any matching tag |
 | `includeVoided` | `boolean` | Include voided entries (default: `false`). The reversing entry is always included. |
 | `limit` | `number` | Maximum number of entries |
 | `offset` | `number` | Entries to skip |
+
+A date is a moment, not a day. `new Date("2026-01-31")` is the start of that day in UTC. Add the time to include the day itself, and the offset of your time zone if the books are not kept in UTC: `new Date("2026-01-31T23:59:59.999+02:00")`.
 
 #### Returns
 
@@ -408,7 +410,7 @@ query(options?: JournalQueryOptions): JournalEntry[]
 // Get January 2026 entries
 const janEntries = ledger.query({
   fromDate: new Date("2026-01-01"),
-  toDate: new Date("2026-01-31"),
+  toDate: new Date("2026-01-31T23:59:59.999Z"),
 });
 
 // Get all sales-tagged entries

@@ -85,6 +85,10 @@ console.log(euro.format({ locale: "en-IE" })); // "€1,234.56"
 
 ---
 
+Separators are those the locale uses for money, which can differ from plain numbers: fr-CH writes `1'234,5` but `1'234.50 CHF`. `parseLocaleString` reads the same separators, and also accepts `12,50` in fr-CH.
+
+In some English locales for Europe, such as en-DE, `Intl` uses opposite separators for euros and for dollars, and this differs per version. There, every currency keeps the separators of plain numbers, so that `1.234` always means the same.
+
 ## Display Options {#display-options}
 
 ### Currency Display

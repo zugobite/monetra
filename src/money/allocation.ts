@@ -13,12 +13,12 @@ import { InvalidArgumentError } from "../errors/InvalidArgumentError";
  * @param amount - The total amount to allocate (in minor units).
  * @param ratios - An array of ratios (e.g., [1, 1] for 50/50 split).
  * @returns An array of allocated amounts (in minor units).
- * @throws {Error} If ratios are empty or total ratio is zero.
+ * @throws {InvalidArgumentError} If ratios are empty or total ratio is zero.
  * @throws {InvalidArgumentError} If a ratio is not a finite number.
  */
 export function allocate(amount: bigint, ratios: number[]): bigint[] {
   if (ratios.length === 0) {
-    throw new Error("Cannot allocate to empty ratios");
+    throw new InvalidArgumentError("Cannot allocate to empty ratios");
   }
 
   if (!ratios.every(Number.isFinite)) {
@@ -41,7 +41,8 @@ export function allocate(amount: bigint, ratios: number[]): bigint[] {
 function decimalWeights(ratios: number[]): bigint[] {
   const parsed = ratios.map((ratio) => {
     const s = ratio.toString();
-    if (s.includes("e")) throw new Error("Scientific notation not supported");
+    if (s.includes("e"))
+      throw new InvalidArgumentError("Scientific notation not supported");
     const dot = s.indexOf(".");
     const decimals = dot === -1 ? 0 : s.length - dot - 1;
     const digits = dot === -1 ? s : s.slice(0, dot) + s.slice(dot + 1);
@@ -62,7 +63,7 @@ export function distribute(amount: bigint, weights: bigint[]): bigint[] {
   for (const weight of weights) total += weight;
 
   if (total === 0n) {
-    throw new Error("Total ratio must be greater than zero");
+    throw new InvalidArgumentError("Total ratio must be greater than zero");
   }
   if (total < 0n) {
     // [-1, -1] describes the same split as [1, 1].

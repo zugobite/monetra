@@ -25,6 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ledger metadata that cannot be stored is refused when it is recorded: a BigInt, an object that contains itself, and objects without fields, such as a promise. A class instance is copied, so changing it later no longer makes `verify()` fail. Stored snapshots still load.
 - `Ledger`, `DoubleEntryLedger` and `Account` refuse a currency object that is not registered, or is registered with other decimals. Before, a later call failed, or used the registered decimals.
 - `createAccounts` adds no accounts when one of them is not valid.
+- Amounts use the separators for money instead of those for plain numbers: `1'234.50 CHF` in fr-CH and `€ 1.234.567,50` in de-AT. A few languages, such as Marathi and Tamil, group digits differently too, as `Intl` does. `parseLocaleString` reads the new and the old form.
+- A token defined with lowercase letters, such as `wETH`, is found by that code. Its stored code stays in capitals.
+- `registerCurrency`, and every function that takes a currency object, refuse decimals that are not a whole number of zero or more.
+- `Converter.convert` and `MoneyBag.get` throw `InvalidPrecisionError` when the code matches but the decimals differ. They returned an amount with the wrong decimals.
+- `Money.split` refuses anything but a whole number of 1 or more. `split("3")` returned one part.
+- Every error extends `MonetraError` and has a code, as the documentation said. Messages are the same. Errors that were a plain `Error` have another `name` now, mostly `InvalidArgumentError`.
+- The ledger errors, such as `UnbalancedEntryError`, extend `MonetraError` and have their own codes.
+- The date range examples in the documentation left out the last day.
 
 ## [3.1.0] - 2026-12-28
 

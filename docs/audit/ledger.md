@@ -432,11 +432,11 @@ query(filter: {
 
 - `filter.type` - Transaction type(s) to include
 - `filter.from` - First moment (inclusive), compared with `metadata.timestamp`
-- `filter.to` - Last moment (inclusive). `new Date("2024-01-31")` is the start of that day
+- `filter.to` - Last moment (inclusive). `new Date("2024-01-31")` is the start of that day in UTC. Add the time to include the day, and the offset of your time zone if you need it: `new Date("2024-01-31T23:59:59.999+02:00")`
 - `filter.reference` - Exact reference match
 - `filter.minAmount` - Minimum amount (inclusive)
 - `filter.maxAmount` - Maximum amount (inclusive)
-- `filter.tags` - Must have all specified tags
+- `filter.tags` - Must have at least one of the specified tags
 
 **Returns:** Filtered array of entries
 
@@ -463,7 +463,7 @@ const largeDebits = ledger.query({
 // Find transactions in date range
 const thisMonth = ledger.query({
   from: new Date("2024-01-01"),
-  to: new Date("2024-01-31"),
+  to: new Date("2024-01-31T23:59:59.999Z"),
 });
 
 // Find by reference
@@ -491,7 +491,8 @@ import { Ledger, money } from "monetra";
 // Generate monthly statement
 function generateStatement(ledger, year, month) {
   const from = new Date(year, month - 1, 1);
-  const to = new Date(year, month, 0); // Last day of month
+  // The last moment of the month, in the time zone of this computer
+  const to = new Date(year, month, 0, 23, 59, 59, 999);
 
   const transactions = ledger.query({ from, to });
 

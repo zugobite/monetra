@@ -59,6 +59,7 @@ import {
   reviveMoney,
   storableCopy,
 } from "./restore";
+import { MonetraError, MonetraErrorCode } from "../errors/BaseError";
 
 /** Copies the fields that the entry hash covers, and only those. */
 function hashedLine(line: JournalLine): Readonly<JournalLine> {
@@ -78,7 +79,7 @@ const SNAPSHOT_VERSION = 2;
 /**
  * Error thrown when a journal entry is not balanced.
  */
-export class UnbalancedEntryError extends Error {
+export class UnbalancedEntryError extends MonetraError {
   readonly debits: Money;
   readonly credits: Money;
   readonly difference: Money;
@@ -89,6 +90,7 @@ export class UnbalancedEntryError extends Error {
       `Journal entry is not balanced. ` +
         `Debits: ${debits.format()}, Credits: ${credits.format()}, ` +
         `Difference: ${diff.format()}`,
+      MonetraErrorCode.UNBALANCED_ENTRY,
     );
     this.name = "UnbalancedEntryError";
     this.debits = debits;
@@ -100,11 +102,14 @@ export class UnbalancedEntryError extends Error {
 /**
  * Error thrown when referencing a non-existent account.
  */
-export class AccountNotFoundError extends Error {
+export class AccountNotFoundError extends MonetraError {
   readonly accountId: string;
 
   constructor(accountId: string) {
-    super(`Account not found: "${accountId}"`);
+    super(
+      `Account not found: "${accountId}"`,
+      MonetraErrorCode.ACCOUNT_NOT_FOUND,
+    );
     this.name = "AccountNotFoundError";
     this.accountId = accountId;
   }
@@ -113,11 +118,14 @@ export class AccountNotFoundError extends Error {
 /**
  * Error thrown when trying to create a duplicate account.
  */
-export class DuplicateAccountError extends Error {
+export class DuplicateAccountError extends MonetraError {
   readonly accountId: string;
 
   constructor(accountId: string) {
-    super(`Account already exists: "${accountId}"`);
+    super(
+      `Account already exists: "${accountId}"`,
+      MonetraErrorCode.DUPLICATE_ACCOUNT,
+    );
     this.name = "DuplicateAccountError";
     this.accountId = accountId;
   }
@@ -126,7 +134,7 @@ export class DuplicateAccountError extends Error {
 /**
  * Error thrown when an entry is dated in a period that has been closed.
  */
-export class ClosedPeriodError extends Error {
+export class ClosedPeriodError extends MonetraError {
   readonly date: Date;
   readonly closedThrough: Date;
 
@@ -134,6 +142,7 @@ export class ClosedPeriodError extends Error {
     super(
       `Cannot post an entry dated ${date.toISOString()}. ` +
         `The books are closed through ${closedThrough.toISOString()}`,
+      MonetraErrorCode.CLOSED_PERIOD,
     );
     this.name = "ClosedPeriodError";
     this.date = date;
@@ -1068,7 +1077,7 @@ export class DoubleEntryLedger {
    * Accepts the object returned by `snapshot()`, or that object after
    * `JSON.stringify` and `JSON.parse`.
    *
-   * @throws {Error} If the hash chain, entry numbers, or account totals do not
+   * @throws {MonetraError} If the hash chain, entry numbers, or account totals do not
    * match. The `checksum` field is not checked.
    *
    * @param options - Posting controls. A snapshot does not contain them.
@@ -1136,7 +1145,10 @@ export class DoubleEntryLedger {
     ledger.closings = ledger.replayClosings() ?? [];
 
     if (!ledger.verify()) {
-      throw new Error("Ledger snapshot integrity check failed");
+      throw new MonetraError(
+        "Ledger snapshot integrity check failed",
+        MonetraErrorCode.LEDGER_INTEGRITY,
+      );
     }
 
     return ledger;

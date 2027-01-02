@@ -285,13 +285,27 @@ try {
 
 ### Error Code Reference
 
-| Code                         | Constant                              | Description                        |
-| ---------------------------- | ------------------------------------- | ---------------------------------- |
-| `MONETRA_CURRENCY_MISMATCH`  | `MonetraErrorCode.CURRENCY_MISMATCH`  | Operations on different currencies |
-| `MONETRA_ROUNDING_REQUIRED`  | `MonetraErrorCode.ROUNDING_REQUIRED`  | Division requires rounding mode    |
-| `MONETRA_INVALID_PRECISION`  | `MonetraErrorCode.INVALID_PRECISION`  | Too many decimal places            |
-| `MONETRA_INSUFFICIENT_FUNDS` | `MonetraErrorCode.INSUFFICIENT_FUNDS` | Not enough balance                 |
-| `MONETRA_OVERFLOW`           | `MonetraErrorCode.OVERFLOW`           | Arithmetic overflow                |
+| Code                              | Constant                                   | Description                                                                                          |
+| --------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `MONETRA_CURRENCY_MISMATCH`       | `MonetraErrorCode.CURRENCY_MISMATCH`       | Operations on different currencies                                                                   |
+| `MONETRA_ROUNDING_REQUIRED`       | `MonetraErrorCode.ROUNDING_REQUIRED`       | The result does not fit and no rounding mode is given                                                |
+| `MONETRA_INVALID_PRECISION`       | `MonetraErrorCode.INVALID_PRECISION`       | Too many decimal places, or the same code with other decimals                                        |
+| `MONETRA_INVALID_ARGUMENT`        | `MonetraErrorCode.INVALID_ARGUMENT`        | A value that cannot be used, such as text that is no amount, an unknown currency or division by zero |
+| `MONETRA_INSUFFICIENT_FUNDS`      | `MonetraErrorCode.INSUFFICIENT_FUNDS`      | For your own balance checks                                                                          |
+| `MONETRA_OVERFLOW`                | `MonetraErrorCode.OVERFLOW`                | For your own limits                                                                                  |
+| `MONETRA_NO_CONVERGENCE`          | `MonetraErrorCode.NO_CONVERGENCE`          | `irr` found no rate of return                                                                        |
+| `MONETRA_UNSUPPORTED_ENVIRONMENT` | `MonetraErrorCode.UNSUPPORTED_ENVIRONMENT` | The runtime has no source of secure random values                                                    |
+| `MONETRA_UNBALANCED_ENTRY`        | `MonetraErrorCode.UNBALANCED_ENTRY`        | `UnbalancedEntryError`: debits and credits differ                                                    |
+| `MONETRA_ACCOUNT_NOT_FOUND`       | `MonetraErrorCode.ACCOUNT_NOT_FOUND`       | `AccountNotFoundError`                                                                               |
+| `MONETRA_DUPLICATE_ACCOUNT`       | `MonetraErrorCode.DUPLICATE_ACCOUNT`       | `DuplicateAccountError`                                                                              |
+| `MONETRA_CLOSED_PERIOD`           | `MonetraErrorCode.CLOSED_PERIOD`           | `ClosedPeriodError`: the date is in a closed period                                                  |
+| `MONETRA_POSTING_CONTROL`         | `MonetraErrorCode.POSTING_CONTROL`         | `PostingControlError`: author or approval is missing                                                 |
+| `MONETRA_LEDGER_INTEGRITY`        | `MonetraErrorCode.LEDGER_INTEGRITY`        | A snapshot was changed, or does not match its hashes                                                 |
+| `MONETRA_LEDGER_SEAL`             | `MonetraErrorCode.LEDGER_SEAL`             | `LedgerSealError`: the signature of a sealed ledger does not match                                   |
+
+An `InvalidArgumentError` has the code `MONETRA_INVALID_ARGUMENT`. Use the code rather than the message, which can change.
+
+Changing an object that is frozen, such as an amount or the date of a ledger entry, throws the `TypeError` that JavaScript uses for this.
 
 ---
 

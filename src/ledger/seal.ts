@@ -1,3 +1,4 @@
+import { MonetraError, MonetraErrorCode } from "../errors/BaseError";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 import { hmacSha256Sync } from "../platform/crypto";
 import {
@@ -34,9 +35,9 @@ export interface OpenSealedOptions {
 }
 
 /** Thrown when a sealed ledger was changed, or is older than expected. */
-export class LedgerSealError extends Error {
+export class LedgerSealError extends MonetraError {
   constructor(message: string) {
-    super(message);
+    super(message, MonetraErrorCode.LEDGER_SEAL);
     this.name = "LedgerSealError";
   }
 }

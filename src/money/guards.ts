@@ -1,5 +1,6 @@
 import { Money } from "./Money";
 import { CurrencyMismatchError, InvalidPrecisionError } from "../errors";
+import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 
 /**
  * Two amounts can only be combined when their minor units mean the same thing.
@@ -30,6 +31,6 @@ export function assertNonNegative(money: Money): void {
     // "Any violation is considered a bug" -> maybe just Error?
     // But for "InsufficientFunds", that's usually when subtracting.
     // Let's use a generic Error for now or create a specific one if needed.
-    throw new Error("Money value must be non-negative");
+    throw new InvalidArgumentError("Money value must be non-negative");
   }
 }

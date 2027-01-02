@@ -8,6 +8,7 @@ import {
 } from "../money/decimal";
 import { CurrencyMismatchError } from "../errors/CurrencyMismatchError";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
+import { MonetraError, MonetraErrorCode } from "../errors/BaseError";
 
 /**
  * Ratio of two minor-unit amounts. Currencies must already match so the
@@ -65,7 +66,7 @@ export function npv(
   cashFlows: Money[], // First is initial investment (usually negative)
 ): Money {
   if (cashFlows.length === 0) {
-    throw new Error("At least one cash flow required");
+    throw new InvalidArgumentError("At least one cash flow required");
   }
   if (!Number.isFinite(discountRate) || discountRate <= -1) {
     throw new InvalidArgumentError(
@@ -211,7 +212,10 @@ export function irr(cashFlows: Money[], guess: number = 0.1): number {
   const values = cashFlows.map((cashFlow) => Number(cashFlow.minor));
   const rate = irrNewton(values, guess) ?? irrBracket(values, guess);
   if (rate === undefined) {
-    throw new Error("IRR calculation did not converge");
+    throw new MonetraError(
+      "IRR calculation did not converge",
+      MonetraErrorCode.NO_CONVERGENCE,
+    );
   }
   return rate;
 }

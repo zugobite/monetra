@@ -1,5 +1,6 @@
 import { Entry } from "./types";
 import { sha256, sha256Sync } from "../platform/crypto";
+import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 
 /**
  * Entries recorded with this version hash a fixed field string.
@@ -58,7 +59,7 @@ export function generateHash(data: unknown): string | Promise<string> {
  *
  * @param data - The data to hash.
  * @returns The hash as a hex string.
- * @throws {Error} If an asynchronous function was injected with setHashFunction.
+ * @throws {InvalidArgumentError} If an asynchronous function was injected with setHashFunction.
  */
 export function generateHashSync(data: unknown): string {
   return hashSerializedSync(serialize(data));
@@ -71,7 +72,7 @@ function hashSerialized(serialized: string): string | Promise<string> {
 function hashSerializedSync(serialized: string): string {
   const result = (hashFunction ?? sha256Sync)(serialized);
   if (result instanceof Promise) {
-    throw new Error(
+    throw new InvalidArgumentError(
       "Synchronous hashing not available in this environment. " +
         "Use generateHash() with await instead.",
     );
