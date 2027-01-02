@@ -30,6 +30,9 @@ importers:
       fast-check:
         specifier: ^5.0.1
         version: 5.0.1
+      monetra-published:
+        specifier: npm:monetra@3.1.0
+        version: monetra@3.1.0
       prettier:
         specifier: ^3.0.0
         version: 3.10.3
@@ -1412,6 +1415,10 @@ packages:
 
   mlly@1.8.2:
     resolution: {integrity: sha512-d+ObxMQFmbt10sretNDytwt85VrbkhhUA/JBGm1MPaWJ65Cl4wOgLaB1NYvJSZ0Ef03MMEU/0xpPMXUIQ29UfA==}
+
+  monetra@3.1.0:
+    resolution: {integrity: sha512-1nu/maBDeyOXfES0VZ51TcvXzZMcOnmxZetRi038m0DeAAJ3NSviQQotzVXYsTkvGOv4fgaRrBc+49DYn63l9w==}
+    engines: {node: '>=18'}
 
   mutation-server-protocol@0.4.1:
     resolution: {integrity: sha512-SBGK0j8hLDne7bktgThKI8kGvGTx3rY3LAeQTmOKZ5bVnL/7TorLMvcVF7dIPJCu5RNUWhkkuF53kurygYVt3g==}
@@ -2970,6 +2977,8 @@ snapshots:
       pathe: 2.0.3
       pkg-types: 1.3.1
       ufo: 1.6.4
+
+  monetra@3.1.0: {}
 
   mutation-server-protocol@0.4.1:
     dependencies:

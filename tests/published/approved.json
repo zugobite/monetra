@@ -1,0 +1,1873 @@
+{
+  "baseline": "3.1.0",
+  "everywhere": [
+    {
+      "published": "throws Error",
+      "now": "throws InvalidArgumentError",
+      "reason": "Every error extends MonetraError and has a code"
+    },
+    {
+      "published": "throws RangeError",
+      "now": "throws InvalidArgumentError",
+      "reason": "Every error extends MonetraError and has a code"
+    },
+    {
+      "published": "throws Error",
+      "now": "throws MonetraError",
+      "reason": "Every error extends MonetraError and has a code"
+    }
+  ],
+  "differences": [
+    {
+      "reason": "A separator for groups cannot come first. \",50\" was read as 50",
+      "cases": {
+        "parseLocaleString(\",5\") en-US": {
+          "published": "\"5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\",50\") en-US": {
+          "published": "\"50\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\".5\") de-DE": {
+          "published": "\"5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\".50\") de-DE": {
+          "published": "\"50\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"USD.50\") de-DE": {
+          "published": "\"50\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleToMinor(\",5\", USD) en-US": {
+          "published": "500n",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleToMinor(\",50\", USD) en-US": {
+          "published": "5000n",
+          "now": "throws InvalidArgumentError"
+        }
+      }
+    },
+    {
+      "reason": "Brackets or a hyphen in the name of the currency are not a minus",
+      "cases": {
+        "parseLocaleString(\"$100.00 (USD)\") en-US": {
+          "published": "\"-100.00\"",
+          "now": "\"100.00\""
+        },
+        "parseLocaleString(\"5 US-Dollar\") en-US": {
+          "published": "\"-5\"",
+          "now": "\"5\""
+        },
+        "parseLocaleString(\"5 US-Dollar\") de-DE": {
+          "published": "\"-5\"",
+          "now": "\"5\""
+        },
+        "parseLocaleToMinor(\"$100.00 (USD)\", USD) en-US": {
+          "published": "-10000n",
+          "now": "10000n"
+        },
+        "parseLocaleToMinor(\"5 US-Dollar\", USD) en-US": {
+          "published": "-500n",
+          "now": "500n"
+        },
+        "parseLocaleString(\"1 US-Dollar\") de-DE": {
+          "published": "\"-1\"",
+          "now": "\"1\""
+        },
+        "parseLocaleString(\"1.234,5 US-Dollar\") de-DE": {
+          "published": "\"-1234.5\"",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1,00 US-Dollar\") de-DE": {
+          "published": "\"-1.00\"",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5,00 US-Dollar\") de-DE": {
+          "published": "\"-5.00\"",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1.234,50 US-Dollar\") de-DE": {
+          "published": "\"-1234.50\"",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1 Kuwait-Dinar\") de-DE": {
+          "published": "\"-1\"",
+          "now": "\"1\""
+        },
+        "parseLocaleString(\"5 Kuwait-Dinar\") de-DE": {
+          "published": "\"-5\"",
+          "now": "\"5\""
+        },
+        "parseLocaleString(\"1.234,5 Kuwait-Dinar\") de-DE": {
+          "published": "\"-1234.5\"",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1,00 Kuwait-Dinar\") de-DE": {
+          "published": "\"-1.00\"",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5,00 Kuwait-Dinar\") de-DE": {
+          "published": "\"-5.00\"",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1.234,50 Kuwait-Dinar\") de-DE": {
+          "published": "\"-1234.50\"",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1 US-Dollar\") de-AT": {
+          "published": "\"-1\"",
+          "now": "\"1\""
+        },
+        "parseLocaleString(\"5 US-Dollar\") de-AT": {
+          "published": "\"-5\"",
+          "now": "\"5\""
+        },
+        "parseLocaleString(\"1,00 US-Dollar\") de-AT": {
+          "published": "\"-1.00\"",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5,00 US-Dollar\") de-AT": {
+          "published": "\"-5.00\"",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1 Kuwait-Dinar\") de-AT": {
+          "published": "\"-1\"",
+          "now": "\"1\""
+        },
+        "parseLocaleString(\"5 Kuwait-Dinar\") de-AT": {
+          "published": "\"-5\"",
+          "now": "\"5\""
+        },
+        "parseLocaleString(\"1,00 Kuwait-Dinar\") de-AT": {
+          "published": "\"-1.00\"",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5,00 Kuwait-Dinar\") de-AT": {
+          "published": "\"-5.00\"",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1 US-Dollar\") de-CH": {
+          "published": "\"-1\"",
+          "now": "\"1\""
+        },
+        "parseLocaleString(\"5 US-Dollar\") de-CH": {
+          "published": "\"-5\"",
+          "now": "\"5\""
+        },
+        "parseLocaleString(\"1'234.5 US-Dollar\") de-CH": {
+          "published": "\"-1234.5\"",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00 US-Dollar\") de-CH": {
+          "published": "\"-1.00\"",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00 US-Dollar\") de-CH": {
+          "published": "\"-5.00\"",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50 US-Dollar\") de-CH": {
+          "published": "\"-1234.50\"",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1 Kuwait-Dinar\") de-CH": {
+          "published": "\"-1\"",
+          "now": "\"1\""
+        },
+        "parseLocaleString(\"5 Kuwait-Dinar\") de-CH": {
+          "published": "\"-5\"",
+          "now": "\"5\""
+        },
+        "parseLocaleString(\"1'234.5 Kuwait-Dinar\") de-CH": {
+          "published": "\"-1234.5\"",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00 Kuwait-Dinar\") de-CH": {
+          "published": "\"-1.00\"",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00 Kuwait-Dinar\") de-CH": {
+          "published": "\"-5.00\"",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50 Kuwait-Dinar\") de-CH": {
+          "published": "\"-1234.50\"",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1 dollar des États-Unis\") fr-FR": {
+          "published": "\"-1\"",
+          "now": "\"1\""
+        },
+        "parseLocaleString(\"5 dollars des États-Unis\") fr-FR": {
+          "published": "\"-5\"",
+          "now": "\"5\""
+        },
+        "parseLocaleString(\"1[U+202f]234,5 dollars des États-Unis\") fr-FR": {
+          "published": "\"-1234.5\"",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1,00 dollar des États-Unis\") fr-FR": {
+          "published": "\"-1.00\"",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5,00 dollars des États-Unis\") fr-FR": {
+          "published": "\"-5.00\"",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1[U+202f]234,50 dollars des États-Unis\") fr-FR": {
+          "published": "\"-1234.50\"",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1 dollar des États-Unis\") fr-CH": {
+          "published": "\"-1\"",
+          "now": "\"1\""
+        },
+        "parseLocaleString(\"5 dollars des États-Unis\") fr-CH": {
+          "published": "\"-5\"",
+          "now": "\"5\""
+        }
+      }
+    },
+    {
+      "reason": "The point belongs to the amount. It was read as 50",
+      "cases": {
+        "parseLocaleString(\"USD.50\") en-US": {
+          "published": "\"50\"",
+          "now": "\".50\""
+        },
+        "parseLocaleString(\"USD.50\") fr-CH": {
+          "published": "\"50\"",
+          "now": "\".50\""
+        },
+        "parseLocaleToMinor(\"USD.50\", USD) en-US": {
+          "published": "5000n",
+          "now": "50n"
+        }
+      }
+    },
+    {
+      "reason": "The text changes the amount, so leaving it out gave a wrong one",
+      "cases": {
+        "parseLocaleString(\"5k\") en-US": {
+          "published": "\"5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5 K\") en-US": {
+          "published": "\"5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"$1.5M\") en-US": {
+          "published": "\"1.5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"1.5 million\") en-US": {
+          "published": "\"1.5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"50%\") en-US": {
+          "published": "\"50\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5k\") de-DE": {
+          "published": "\"5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5 K\") de-DE": {
+          "published": "\"5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"50%\") de-DE": {
+          "published": "\"50\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5k\") fr-FR": {
+          "published": "\"5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5 K\") fr-FR": {
+          "published": "\"5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"50%\") fr-FR": {
+          "published": "\"50\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5k\") fr-CH": {
+          "published": "\"5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5 K\") fr-CH": {
+          "published": "\"5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"50%\") fr-CH": {
+          "published": "\"50\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleToMinor(\"5k\", USD) en-US": {
+          "published": "500n",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleToMinor(\"5 K\", USD) en-US": {
+          "published": "500n",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleToMinor(\"$1.5M\", USD) en-US": {
+          "published": "150n",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleToMinor(\"1.5 million\", USD) en-US": {
+          "published": "150n",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleToMinor(\"50%\", USD) en-US": {
+          "published": "5000n",
+          "now": "throws InvalidArgumentError"
+        }
+      }
+    },
+    {
+      "reason": "A price without cents was read as a negative amount",
+      "cases": {
+        "parseLocaleString(\"5.-\") en-US": {
+          "published": "\"-5.\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"100/-\") en-US": {
+          "published": "\"-100\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5.-\") de-DE": {
+          "published": "\"-5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"100/-\") de-DE": {
+          "published": "\"-100\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5.-\") fr-FR": {
+          "published": "\"-5.\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"100/-\") fr-FR": {
+          "published": "\"-100\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5.-\") fr-CH": {
+          "published": "\"-5.\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"100/-\") fr-CH": {
+          "published": "\"-100\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleToMinor(\"5.-\", USD) en-US": {
+          "published": "-500n",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleToMinor(\"100/-\", USD) en-US": {
+          "published": "-10000n",
+          "now": "throws InvalidArgumentError"
+        }
+      }
+    },
+    {
+      "reason": "The text is not a currency, and its brackets made the amount negative",
+      "cases": {
+        "parseLocaleString(\"Total: 5.00\") en-US": {
+          "published": "\"5.00\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"100 (incl. VAT)\") en-US": {
+          "published": "\"-100\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"100 (incl. VAT)\") de-DE": {
+          "published": "\"-100\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"100 (incl. VAT)\") fr-FR": {
+          "published": "\"-100\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"100 (incl. VAT)\") fr-CH": {
+          "published": "\"-100\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleToMinor(\"Total: 5.00\", USD) en-US": {
+          "published": "500n",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleToMinor(\"100 (incl. VAT)\", USD) en-US": {
+          "published": "-10000n",
+          "now": "throws InvalidArgumentError"
+        }
+      }
+    },
+    {
+      "reason": "Text without digits is not an amount. It returned an empty string",
+      "cases": {
+        "parseLocaleString(\"abc\") en-US": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"$\") en-US": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"\") en-US": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\" \") en-US": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"NaN\") en-US": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"abc\") de-DE": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"$\") de-DE": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"\") de-DE": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\" \") de-DE": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"NaN\") de-DE": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"abc\") fr-FR": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"$\") fr-FR": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"\") fr-FR": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\" \") fr-FR": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"NaN\") fr-FR": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"abc\") fr-CH": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"$\") fr-CH": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"\") fr-CH": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\" \") fr-CH": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"NaN\") fr-CH": {
+          "published": "\"\"",
+          "now": "throws InvalidArgumentError"
+        }
+      }
+    },
+    {
+      "reason": "A currency name in another language than that of the locale is not recognised",
+      "cases": {
+        "parseLocaleString(\"5 dollars\") de-DE": {
+          "published": "\"5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5 euros\") de-DE": {
+          "published": "\"5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"1 pound\") de-DE": {
+          "published": "\"1\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"1 US dollar\") fr-FR": {
+          "published": "\"1\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"1 pound\") fr-FR": {
+          "published": "\"1\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5 US-Dollar\") fr-FR": {
+          "published": "\"-5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"1 US dollar\") fr-CH": {
+          "published": "\"1\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"1 pound\") fr-CH": {
+          "published": "\"1\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"5 US-Dollar\") fr-CH": {
+          "published": "\"-5\"",
+          "now": "throws InvalidArgumentError"
+        }
+      }
+    },
+    {
+      "reason": "A separator that is not the decimal one of the locale cannot come first. \"0.50\" was already refused in French",
+      "cases": {
+        "parseLocaleString(\".5\") fr-FR": {
+          "published": "\".5\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\".50\") fr-FR": {
+          "published": "\".50\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "parseLocaleString(\"USD.50\") fr-FR": {
+          "published": "\"50\"",
+          "now": "throws InvalidArgumentError"
+        }
+      }
+    },
+    {
+      "reason": "Reads the separators for money, which format() writes now",
+      "cases": {
+        "parseLocaleString(\"5.00\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"0.5\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"0.5\""
+        },
+        "parseLocaleString(\"1234.5\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1'234.50\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"($5.00)\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-5.00\""
+        },
+        "parseLocaleString(\"£5.50\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.50\""
+        },
+        "parseLocaleString(\"$100.00 (USD)\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"100.00\""
+        },
+        "parseLocaleString(\"$[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"$[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"USD[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"USD[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1.234,5 US-Dollar\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.234,50 US-Dollar\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"€[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"€[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"EUR[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"EUR[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1.234,5 Euro\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.234,50 Euro\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"£[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"£[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"GBP[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"GBP[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1.234,5 Britische Pfund\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.234,50 Britische Pfund\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"CHF[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"CHF[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"Fr.[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"Fr.[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1.234,5 Schweizer Franken\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.234,50 Schweizer Franken\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"¥[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"¥[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"JPY[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"JPY[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1.234,5 Japanische Yen\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.234,50 Japanische Yen\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"KWD[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"KWD[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1.234,5 Kuwait-Dinar\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.234,50 Kuwait-Dinar\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"₹[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"₹[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"INR[U+00a0]1.234,5\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"INR[U+00a0]1.234,50\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1.234,5 Indische Rupien\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.234,50 Indische Rupien\") de-AT": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]$US\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]$US\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]$US\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]$US\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]$US\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]$\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]$\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]$\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]$\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]$\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]USD\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]USD\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]USD\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]USD\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]USD\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5 dollars des États-Unis\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00 dollar des États-Unis\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00 dollars des États-Unis\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50 dollars des États-Unis\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00 dollars des États-Unis\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]€\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]€\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]€\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]€\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]€\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]EUR\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]EUR\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]EUR\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]EUR\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]EUR\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5 euros\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00 euro\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00 euros\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50 euros\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00 euros\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]£GB\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]£GB\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]£GB\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]£GB\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]£GB\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]£\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]£\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]£\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]£\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]£\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]GBP\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]GBP\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]GBP\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]GBP\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]GBP\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5 livres sterling\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00 livre sterling\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00 livres sterling\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50 livres sterling\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00 livres sterling\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]CHF\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]CHF\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]CHF\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]CHF\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]CHF\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]fr.\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]fr.\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]fr.\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]fr.\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]fr.\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5 francs suisses\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00 franc suisse\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00 francs suisses\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50 francs suisses\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00 francs suisses\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]JPY\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]JPY\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]JPY\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]JPY\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]JPY\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]¥\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]¥\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]¥\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]¥\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]¥\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5 yens japonais\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00 yen japonais\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00 yens japonais\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50 yens japonais\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00 yens japonais\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]KWD\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]KWD\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]KWD\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]KWD\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]KWD\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5 dinar koweïtiens\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00 dinar koweïtien\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00 dinar koweïtiens\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50 dinar koweïtiens\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00 dinar koweïtiens\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]₹\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]₹\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]₹\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]₹\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]₹\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5[U+00a0]INR\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00[U+00a0]INR\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00[U+00a0]INR\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50[U+00a0]INR\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00[U+00a0]INR\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        },
+        "parseLocaleString(\"1'234.5 roupies indiennes\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.5\""
+        },
+        "parseLocaleString(\"1.00 roupie indienne\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1.00\""
+        },
+        "parseLocaleString(\"5.00 roupies indiennes\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"5.00\""
+        },
+        "parseLocaleString(\"1'234.50 roupies indiennes\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"1234.50\""
+        },
+        "parseLocaleString(\"-20.00 roupies indiennes\") fr-CH": {
+          "published": "throws Error",
+          "now": "\"-20.00\""
+        }
+      }
+    },
+    {
+      "reason": "Writes the separators for money, as Intl does, instead of those for plain numbers",
+      "cases": {
+        "money(\"-1234567\", USD).format({\"locale\":\"de-AT\"})": {
+          "published": "\"-$[U+00a0]1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-$[U+00a0]1.234.567,00\""
+        },
+        "money(\"-1234567\", USD).format({\"locale\":\"de-AT\",\"symbol\":false})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-1.234.567,00\""
+        },
+        "money(\"-1234567\", USD).format({\"locale\":\"de-AT\",\"display\":\"code\"})": {
+          "published": "\"-USD[U+00a0]1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-USD[U+00a0]1.234.567,00\""
+        },
+        "money(\"-1234567\", USD).format({\"locale\":\"de-AT\",\"display\":\"name\"})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567,00 US-Dollar\"",
+          "now": "\"-1.234.567,00 US-Dollar\""
+        },
+        "money(\"-1234567\", USD).format({\"locale\":\"de-AT\",\"accounting\":true})": {
+          "published": "\"($[U+00a0]1[U+00a0]234[U+00a0]567,00)\"",
+          "now": "\"($[U+00a0]1.234.567,00)\""
+        },
+        "money(\"-1234567\", EUR).format({\"locale\":\"de-AT\"})": {
+          "published": "\"-€[U+00a0]1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-€[U+00a0]1.234.567,00\""
+        },
+        "money(\"-1234567\", EUR).format({\"locale\":\"de-AT\",\"symbol\":false})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-1.234.567,00\""
+        },
+        "money(\"-1234567\", EUR).format({\"locale\":\"de-AT\",\"display\":\"code\"})": {
+          "published": "\"-EUR[U+00a0]1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-EUR[U+00a0]1.234.567,00\""
+        },
+        "money(\"-1234567\", EUR).format({\"locale\":\"de-AT\",\"display\":\"name\"})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567,00 Euro\"",
+          "now": "\"-1.234.567,00 Euro\""
+        },
+        "money(\"-1234567\", EUR).format({\"locale\":\"de-AT\",\"accounting\":true})": {
+          "published": "\"(€[U+00a0]1[U+00a0]234[U+00a0]567,00)\"",
+          "now": "\"(€[U+00a0]1.234.567,00)\""
+        },
+        "money(\"-1234567\", GBP).format({\"locale\":\"de-AT\"})": {
+          "published": "\"-£[U+00a0]1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-£[U+00a0]1.234.567,00\""
+        },
+        "money(\"-1234567\", GBP).format({\"locale\":\"de-AT\",\"symbol\":false})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-1.234.567,00\""
+        },
+        "money(\"-1234567\", GBP).format({\"locale\":\"de-AT\",\"display\":\"code\"})": {
+          "published": "\"-GBP[U+00a0]1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-GBP[U+00a0]1.234.567,00\""
+        },
+        "money(\"-1234567\", GBP).format({\"locale\":\"de-AT\",\"display\":\"name\"})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567,00 Britische Pfund\"",
+          "now": "\"-1.234.567,00 Britische Pfund\""
+        },
+        "money(\"-1234567\", GBP).format({\"locale\":\"de-AT\",\"accounting\":true})": {
+          "published": "\"(£[U+00a0]1[U+00a0]234[U+00a0]567,00)\"",
+          "now": "\"(£[U+00a0]1.234.567,00)\""
+        },
+        "money(\"-1234567\", CHF).format({\"locale\":\"de-AT\"})": {
+          "published": "\"-CHF[U+00a0]1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-CHF[U+00a0]1.234.567,00\""
+        },
+        "money(\"-1234567\", CHF).format({\"locale\":\"de-AT\",\"symbol\":false})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-1.234.567,00\""
+        },
+        "money(\"-1234567\", CHF).format({\"locale\":\"de-AT\",\"display\":\"code\"})": {
+          "published": "\"-CHF[U+00a0]1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-CHF[U+00a0]1.234.567,00\""
+        },
+        "money(\"-1234567\", CHF).format({\"locale\":\"de-AT\",\"display\":\"name\"})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567,00 Schweizer Franken\"",
+          "now": "\"-1.234.567,00 Schweizer Franken\""
+        },
+        "money(\"-1234567\", CHF).format({\"locale\":\"de-AT\",\"accounting\":true})": {
+          "published": "\"(CHF[U+00a0]1[U+00a0]234[U+00a0]567,00)\"",
+          "now": "\"(CHF[U+00a0]1.234.567,00)\""
+        },
+        "money(\"-1234567\", JPY).format({\"locale\":\"de-AT\"})": {
+          "published": "\"-¥[U+00a0]1[U+00a0]234[U+00a0]567\"",
+          "now": "\"-¥[U+00a0]1.234.567\""
+        },
+        "money(\"-1234567\", JPY).format({\"locale\":\"de-AT\",\"symbol\":false})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567\"",
+          "now": "\"-1.234.567\""
+        },
+        "money(\"-1234567\", JPY).format({\"locale\":\"de-AT\",\"display\":\"code\"})": {
+          "published": "\"-JPY[U+00a0]1[U+00a0]234[U+00a0]567\"",
+          "now": "\"-JPY[U+00a0]1.234.567\""
+        },
+        "money(\"-1234567\", JPY).format({\"locale\":\"de-AT\",\"display\":\"name\"})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567 Japanische Yen\"",
+          "now": "\"-1.234.567 Japanische Yen\""
+        },
+        "money(\"-1234567\", JPY).format({\"locale\":\"de-AT\",\"accounting\":true})": {
+          "published": "\"(¥[U+00a0]1[U+00a0]234[U+00a0]567)\"",
+          "now": "\"(¥[U+00a0]1.234.567)\""
+        },
+        "money(\"-1234567\", KWD).format({\"locale\":\"de-AT\"})": {
+          "published": "\"-د.ك[U+00a0]1[U+00a0]234[U+00a0]567,000\"",
+          "now": "\"-د.ك[U+00a0]1.234.567,000\""
+        },
+        "money(\"-1234567\", KWD).format({\"locale\":\"de-AT\",\"symbol\":false})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567,000\"",
+          "now": "\"-1.234.567,000\""
+        },
+        "money(\"-1234567\", KWD).format({\"locale\":\"de-AT\",\"display\":\"code\"})": {
+          "published": "\"-KWD[U+00a0]1[U+00a0]234[U+00a0]567,000\"",
+          "now": "\"-KWD[U+00a0]1.234.567,000\""
+        },
+        "money(\"-1234567\", KWD).format({\"locale\":\"de-AT\",\"display\":\"name\"})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567,000 Kuwait-Dinar\"",
+          "now": "\"-1.234.567,000 Kuwait-Dinar\""
+        },
+        "money(\"-1234567\", KWD).format({\"locale\":\"de-AT\",\"accounting\":true})": {
+          "published": "\"(د.ك[U+00a0]1[U+00a0]234[U+00a0]567,000)\"",
+          "now": "\"(د.ك[U+00a0]1.234.567,000)\""
+        },
+        "money(\"-1234567\", INR).format({\"locale\":\"de-AT\"})": {
+          "published": "\"-₹[U+00a0]1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-₹[U+00a0]1.234.567,00\""
+        },
+        "money(\"-1234567\", INR).format({\"locale\":\"de-AT\",\"symbol\":false})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-1.234.567,00\""
+        },
+        "money(\"-1234567\", INR).format({\"locale\":\"de-AT\",\"display\":\"code\"})": {
+          "published": "\"-INR[U+00a0]1[U+00a0]234[U+00a0]567,00\"",
+          "now": "\"-INR[U+00a0]1.234.567,00\""
+        },
+        "money(\"-1234567\", INR).format({\"locale\":\"de-AT\",\"display\":\"name\"})": {
+          "published": "\"-1[U+00a0]234[U+00a0]567,00 Indische Rupien\"",
+          "now": "\"-1.234.567,00 Indische Rupien\""
+        },
+        "money(\"-1234567\", INR).format({\"locale\":\"de-AT\",\"accounting\":true})": {
+          "published": "\"(₹[U+00a0]1[U+00a0]234[U+00a0]567,00)\"",
+          "now": "\"(₹[U+00a0]1.234.567,00)\""
+        },
+        "money(\"0\", USD).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"0,00[U+00a0]$\"",
+          "now": "\"0.00[U+00a0]$\""
+        },
+        "money(\"0\", USD).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"0,00\"",
+          "now": "\"0.00\""
+        },
+        "money(\"0\", USD).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"0,00[U+00a0]USD\"",
+          "now": "\"0.00[U+00a0]USD\""
+        },
+        "money(\"0\", USD).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"0,00 dollars des États-Unis\"",
+          "now": "\"0.00 dollars des États-Unis\""
+        },
+        "money(\"0\", USD).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"0,00[U+00a0]$\"",
+          "now": "\"0.00[U+00a0]$\""
+        },
+        "money(\"1\", USD).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"1,00[U+00a0]$\"",
+          "now": "\"1.00[U+00a0]$\""
+        },
+        "money(\"1\", USD).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"1,00\"",
+          "now": "\"1.00\""
+        },
+        "money(\"1\", USD).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"1,00[U+00a0]USD\"",
+          "now": "\"1.00[U+00a0]USD\""
+        },
+        "money(\"1\", USD).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"1,00 dollars des États-Unis\"",
+          "now": "\"1.00 dollars des États-Unis\""
+        },
+        "money(\"1\", USD).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"1,00[U+00a0]$\"",
+          "now": "\"1.00[U+00a0]$\""
+        },
+        "money(\"-1234567\", USD).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"-1'234'567,00[U+00a0]$\"",
+          "now": "\"-1'234'567.00[U+00a0]$\""
+        },
+        "money(\"-1234567\", USD).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"-1'234'567,00\"",
+          "now": "\"-1'234'567.00\""
+        },
+        "money(\"-1234567\", USD).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"-1'234'567,00[U+00a0]USD\"",
+          "now": "\"-1'234'567.00[U+00a0]USD\""
+        },
+        "money(\"-1234567\", USD).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"-1'234'567,00 dollars des États-Unis\"",
+          "now": "\"-1'234'567.00 dollars des États-Unis\""
+        },
+        "money(\"-1234567\", USD).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"(1'234'567,00[U+00a0]$)\"",
+          "now": "\"(1'234'567.00[U+00a0]$)\""
+        },
+        "money(\"0\", EUR).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"0,00[U+00a0]€\"",
+          "now": "\"0.00[U+00a0]€\""
+        },
+        "money(\"0\", EUR).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"0,00\"",
+          "now": "\"0.00\""
+        },
+        "money(\"0\", EUR).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"0,00[U+00a0]EUR\"",
+          "now": "\"0.00[U+00a0]EUR\""
+        },
+        "money(\"0\", EUR).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"0,00 euros\"",
+          "now": "\"0.00 euros\""
+        },
+        "money(\"0\", EUR).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"0,00[U+00a0]€\"",
+          "now": "\"0.00[U+00a0]€\""
+        },
+        "money(\"1\", EUR).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"1,00[U+00a0]€\"",
+          "now": "\"1.00[U+00a0]€\""
+        },
+        "money(\"1\", EUR).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"1,00\"",
+          "now": "\"1.00\""
+        },
+        "money(\"1\", EUR).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"1,00[U+00a0]EUR\"",
+          "now": "\"1.00[U+00a0]EUR\""
+        },
+        "money(\"1\", EUR).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"1,00 euros\"",
+          "now": "\"1.00 euros\""
+        },
+        "money(\"1\", EUR).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"1,00[U+00a0]€\"",
+          "now": "\"1.00[U+00a0]€\""
+        },
+        "money(\"-1234567\", EUR).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"-1'234'567,00[U+00a0]€\"",
+          "now": "\"-1'234'567.00[U+00a0]€\""
+        },
+        "money(\"-1234567\", EUR).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"-1'234'567,00\"",
+          "now": "\"-1'234'567.00\""
+        },
+        "money(\"-1234567\", EUR).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"-1'234'567,00[U+00a0]EUR\"",
+          "now": "\"-1'234'567.00[U+00a0]EUR\""
+        },
+        "money(\"-1234567\", EUR).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"-1'234'567,00 euros\"",
+          "now": "\"-1'234'567.00 euros\""
+        },
+        "money(\"-1234567\", EUR).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"(1'234'567,00[U+00a0]€)\"",
+          "now": "\"(1'234'567.00[U+00a0]€)\""
+        },
+        "money(\"0\", GBP).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"0,00[U+00a0]£\"",
+          "now": "\"0.00[U+00a0]£\""
+        },
+        "money(\"0\", GBP).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"0,00\"",
+          "now": "\"0.00\""
+        },
+        "money(\"0\", GBP).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"0,00[U+00a0]GBP\"",
+          "now": "\"0.00[U+00a0]GBP\""
+        },
+        "money(\"0\", GBP).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"0,00 livres sterling\"",
+          "now": "\"0.00 livres sterling\""
+        },
+        "money(\"0\", GBP).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"0,00[U+00a0]£\"",
+          "now": "\"0.00[U+00a0]£\""
+        },
+        "money(\"1\", GBP).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"1,00[U+00a0]£\"",
+          "now": "\"1.00[U+00a0]£\""
+        },
+        "money(\"1\", GBP).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"1,00\"",
+          "now": "\"1.00\""
+        },
+        "money(\"1\", GBP).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"1,00[U+00a0]GBP\"",
+          "now": "\"1.00[U+00a0]GBP\""
+        },
+        "money(\"1\", GBP).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"1,00 livres sterling\"",
+          "now": "\"1.00 livres sterling\""
+        },
+        "money(\"1\", GBP).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"1,00[U+00a0]£\"",
+          "now": "\"1.00[U+00a0]£\""
+        },
+        "money(\"-1234567\", GBP).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"-1'234'567,00[U+00a0]£\"",
+          "now": "\"-1'234'567.00[U+00a0]£\""
+        },
+        "money(\"-1234567\", GBP).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"-1'234'567,00\"",
+          "now": "\"-1'234'567.00\""
+        },
+        "money(\"-1234567\", GBP).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"-1'234'567,00[U+00a0]GBP\"",
+          "now": "\"-1'234'567.00[U+00a0]GBP\""
+        },
+        "money(\"-1234567\", GBP).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"-1'234'567,00 livres sterling\"",
+          "now": "\"-1'234'567.00 livres sterling\""
+        },
+        "money(\"-1234567\", GBP).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"(1'234'567,00[U+00a0]£)\"",
+          "now": "\"(1'234'567.00[U+00a0]£)\""
+        },
+        "money(\"0\", CHF).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"0,00[U+00a0]CHF\"",
+          "now": "\"0.00[U+00a0]CHF\""
+        },
+        "money(\"0\", CHF).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"0,00\"",
+          "now": "\"0.00\""
+        },
+        "money(\"0\", CHF).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"0,00[U+00a0]CHF\"",
+          "now": "\"0.00[U+00a0]CHF\""
+        },
+        "money(\"0\", CHF).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"0,00 francs suisses\"",
+          "now": "\"0.00 francs suisses\""
+        },
+        "money(\"0\", CHF).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"0,00[U+00a0]CHF\"",
+          "now": "\"0.00[U+00a0]CHF\""
+        },
+        "money(\"1\", CHF).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"1,00[U+00a0]CHF\"",
+          "now": "\"1.00[U+00a0]CHF\""
+        },
+        "money(\"1\", CHF).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"1,00\"",
+          "now": "\"1.00\""
+        },
+        "money(\"1\", CHF).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"1,00[U+00a0]CHF\"",
+          "now": "\"1.00[U+00a0]CHF\""
+        },
+        "money(\"1\", CHF).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"1,00 francs suisses\"",
+          "now": "\"1.00 francs suisses\""
+        },
+        "money(\"1\", CHF).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"1,00[U+00a0]CHF\"",
+          "now": "\"1.00[U+00a0]CHF\""
+        },
+        "money(\"-1234567\", CHF).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"-1'234'567,00[U+00a0]CHF\"",
+          "now": "\"-1'234'567.00[U+00a0]CHF\""
+        },
+        "money(\"-1234567\", CHF).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"-1'234'567,00\"",
+          "now": "\"-1'234'567.00\""
+        },
+        "money(\"-1234567\", CHF).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"-1'234'567,00[U+00a0]CHF\"",
+          "now": "\"-1'234'567.00[U+00a0]CHF\""
+        },
+        "money(\"-1234567\", CHF).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"-1'234'567,00 francs suisses\"",
+          "now": "\"-1'234'567.00 francs suisses\""
+        },
+        "money(\"-1234567\", CHF).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"(1'234'567,00[U+00a0]CHF)\"",
+          "now": "\"(1'234'567.00[U+00a0]CHF)\""
+        },
+        "money(\"0\", KWD).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"0,000[U+00a0]د.ك\"",
+          "now": "\"0.000[U+00a0]د.ك\""
+        },
+        "money(\"0\", KWD).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"0,000\"",
+          "now": "\"0.000\""
+        },
+        "money(\"0\", KWD).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"0,000[U+00a0]KWD\"",
+          "now": "\"0.000[U+00a0]KWD\""
+        },
+        "money(\"0\", KWD).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"0,000 dinar koweïtiens\"",
+          "now": "\"0.000 dinar koweïtiens\""
+        },
+        "money(\"0\", KWD).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"0,000[U+00a0]د.ك\"",
+          "now": "\"0.000[U+00a0]د.ك\""
+        },
+        "money(\"1\", KWD).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"1,000[U+00a0]د.ك\"",
+          "now": "\"1.000[U+00a0]د.ك\""
+        },
+        "money(\"1\", KWD).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"1,000\"",
+          "now": "\"1.000\""
+        },
+        "money(\"1\", KWD).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"1,000[U+00a0]KWD\"",
+          "now": "\"1.000[U+00a0]KWD\""
+        },
+        "money(\"1\", KWD).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"1,000 dinar koweïtiens\"",
+          "now": "\"1.000 dinar koweïtiens\""
+        },
+        "money(\"1\", KWD).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"1,000[U+00a0]د.ك\"",
+          "now": "\"1.000[U+00a0]د.ك\""
+        },
+        "money(\"-1234567\", KWD).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"-1'234'567,000[U+00a0]د.ك\"",
+          "now": "\"-1'234'567.000[U+00a0]د.ك\""
+        },
+        "money(\"-1234567\", KWD).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"-1'234'567,000\"",
+          "now": "\"-1'234'567.000\""
+        },
+        "money(\"-1234567\", KWD).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"-1'234'567,000[U+00a0]KWD\"",
+          "now": "\"-1'234'567.000[U+00a0]KWD\""
+        },
+        "money(\"-1234567\", KWD).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"-1'234'567,000 dinar koweïtiens\"",
+          "now": "\"-1'234'567.000 dinar koweïtiens\""
+        },
+        "money(\"-1234567\", KWD).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"(1'234'567,000[U+00a0]د.ك)\"",
+          "now": "\"(1'234'567.000[U+00a0]د.ك)\""
+        },
+        "money(\"0\", INR).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"0,00[U+00a0]₹\"",
+          "now": "\"0.00[U+00a0]₹\""
+        },
+        "money(\"0\", INR).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"0,00\"",
+          "now": "\"0.00\""
+        },
+        "money(\"0\", INR).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"0,00[U+00a0]INR\"",
+          "now": "\"0.00[U+00a0]INR\""
+        },
+        "money(\"0\", INR).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"0,00 roupies indiennes\"",
+          "now": "\"0.00 roupies indiennes\""
+        },
+        "money(\"0\", INR).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"0,00[U+00a0]₹\"",
+          "now": "\"0.00[U+00a0]₹\""
+        },
+        "money(\"1\", INR).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"1,00[U+00a0]₹\"",
+          "now": "\"1.00[U+00a0]₹\""
+        },
+        "money(\"1\", INR).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"1,00\"",
+          "now": "\"1.00\""
+        },
+        "money(\"1\", INR).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"1,00[U+00a0]INR\"",
+          "now": "\"1.00[U+00a0]INR\""
+        },
+        "money(\"1\", INR).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"1,00 roupies indiennes\"",
+          "now": "\"1.00 roupies indiennes\""
+        },
+        "money(\"1\", INR).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"1,00[U+00a0]₹\"",
+          "now": "\"1.00[U+00a0]₹\""
+        },
+        "money(\"-1234567\", INR).format({\"locale\":\"fr-CH\"})": {
+          "published": "\"-1'234'567,00[U+00a0]₹\"",
+          "now": "\"-1'234'567.00[U+00a0]₹\""
+        },
+        "money(\"-1234567\", INR).format({\"locale\":\"fr-CH\",\"symbol\":false})": {
+          "published": "\"-1'234'567,00\"",
+          "now": "\"-1'234'567.00\""
+        },
+        "money(\"-1234567\", INR).format({\"locale\":\"fr-CH\",\"display\":\"code\"})": {
+          "published": "\"-1'234'567,00[U+00a0]INR\"",
+          "now": "\"-1'234'567.00[U+00a0]INR\""
+        },
+        "money(\"-1234567\", INR).format({\"locale\":\"fr-CH\",\"display\":\"name\"})": {
+          "published": "\"-1'234'567,00 roupies indiennes\"",
+          "now": "\"-1'234'567.00 roupies indiennes\""
+        },
+        "money(\"-1234567\", INR).format({\"locale\":\"fr-CH\",\"accounting\":true})": {
+          "published": "\"(1'234'567,00[U+00a0]₹)\"",
+          "now": "\"(1'234'567.00[U+00a0]₹)\""
+        }
+      }
+    },
+    {
+      "reason": "Keeps every digit of the number. Amounts of 16 digits or more were rounded",
+      "cases": {
+        "Money.fromFloat(0.30000000000000004, ETH)": {
+          "published": "300000000000000000 ETH/18",
+          "now": "300000000000000040 ETH/18"
+        },
+        "Money.fromFloat(12345678901234.56, USD)": {
+          "published": "1234567890123460 USD/2",
+          "now": "1234567890123456 USD/2"
+        },
+        "Money.fromFloat(12345678901234.56, ETH)": {
+          "published": "12345678901234600000000000000000 ETH/18",
+          "now": "12345678901234560000000000000000 ETH/18"
+        }
+      }
+    },
+    {
+      "reason": "A number of parts that is text gave one part",
+      "cases": {
+        "split(\"3\")": {
+          "published": "[1000 USD/2]",
+          "now": "throws InvalidArgumentError"
+        }
+      }
+    },
+    {
+      "reason": "Decimals have to be a whole number of zero or more",
+      "cases": {
+        "registerCurrency RTKC with -1 decimals": {
+          "published": "undefined",
+          "now": "throws InvalidArgumentError"
+        },
+        "registerCurrency RTKD with 1.5 decimals": {
+          "published": "undefined",
+          "now": "throws InvalidArgumentError"
+        },
+        "registerCurrency RTKE with \"2\" decimals": {
+          "published": "undefined",
+          "now": "throws InvalidArgumentError"
+        },
+        "registerCurrency RTKF with null decimals": {
+          "published": "undefined",
+          "now": "throws InvalidArgumentError"
+        }
+      }
+    },
+    {
+      "reason": "A token is found by the code it was defined with",
+      "cases": {
+        "a token with lowercase letters": {
+          "published": "throws Error",
+          "now": "[10000 WTKN/4, \"WTKN\"]"
+        }
+      }
+    },
+    {
+      "reason": "The amount had the decimals of another currency",
+      "cases": {
+        "convert to the same code with other decimals": {
+          "published": "100 USD/2",
+          "now": "throws InvalidPrecisionError"
+        },
+        "MoneyBag.get the same code with other decimals": {
+          "published": "100 USD/2",
+          "now": "throws InvalidPrecisionError"
+        }
+      }
+    },
+    {
+      "reason": "The digits that were left over were ignored. \"7,25\" was read as 7%",
+      "cases": {
+        "Rate.percent(\"7,25\")": {
+          "published": "[7, 0.07, \"7%\", false, false, {decimal: 0.07, percent: 7}]",
+          "now": "throws InvalidArgumentError"
+        },
+        "Rate.decimal(\"7,25\")": {
+          "published": "\"700%\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "Rate.percent(\"5 or 6\")": {
+          "published": "[5, 0.05, \"5%\", false, false, {decimal: 0.05, percent: 5}]",
+          "now": "throws InvalidArgumentError"
+        },
+        "Rate.decimal(\"5 or 6\")": {
+          "published": "\"500%\"",
+          "now": "throws InvalidArgumentError"
+        }
+      }
+    },
+    {
+      "reason": "Rates round the 18th decimal instead of cutting it off",
+      "cases": {
+        "Rate.percent(7.25).divide(3)": {
+          "published": "\"2.4166666666666665%\"",
+          "now": "\"2.416666666666667%\""
+        },
+        "Rate.percent(7.25).periodic(3)": {
+          "published": "\"2.4166666666666665%\"",
+          "now": "\"2.416666666666667%\""
+        }
+      }
+    },
+    {
+      "reason": "Uses the date of the transaction instead of the time it was recorded",
+      "cases": {
+        "Ledger.query by dates": {
+          "published": "[]",
+          "now": "[10000 USD/2]"
+        },
+        "Ledger.query by today": {
+          "published": "[10000 USD/2, -3000 USD/2, -150 USD/2]",
+          "now": "[-150 USD/2]"
+        }
+      }
+    },
+    {
+      "reason": "Metadata that cannot be stored made verify() fail or lost its content",
+      "cases": {
+        "Ledger.record with a BigInt in the metadata": {
+          "published": "true",
+          "now": "throws InvalidArgumentError"
+        },
+        "Ledger.record with a promise in the metadata": {
+          "published": "true",
+          "now": "throws InvalidArgumentError"
+        },
+        "Ledger.record with an expression in the metadata": {
+          "published": "true",
+          "now": "throws InvalidArgumentError"
+        },
+        "Ledger.record with an error in the metadata": {
+          "published": "true",
+          "now": "throws InvalidArgumentError"
+        }
+      }
+    },
+    {
+      "reason": "The ledger could not calculate a balance or write a snapshot later",
+      "cases": {
+        "Ledger.record other decimals": {
+          "published": "1 USDC/18",
+          "now": "throws InvalidPrecisionError"
+        },
+        "new Ledger with other decimals": {
+          "published": "\"object\"",
+          "now": "throws InvalidPrecisionError"
+        },
+        "new Ledger with an unknown currency": {
+          "published": "\"object\"",
+          "now": "throws InvalidArgumentError"
+        },
+        "new DoubleEntryLedger with other decimals": {
+          "published": "\"object\"",
+          "now": "throws InvalidPrecisionError"
+        },
+        "new DoubleEntryLedger with an unknown currency": {
+          "published": "\"object\"",
+          "now": "throws InvalidArgumentError"
+        }
+      }
+    },
+    {
+      "reason": "A reversal is not dated before the entry it reverses",
+      "cases": {
+        "void an entry of the future": {
+          "published": "2026-06-15T12:00:00.000Z",
+          "now": "2030-01-01T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "reason": "Adds no accounts when one of them is not valid",
+      "cases": {
+        "createAccounts with one that is not valid": {
+          "published": "false",
+          "now": "true"
+        }
+      }
+    }
+  ]
+}

@@ -77,3 +77,31 @@ jobs:
 
       - name: Test the built package
         run: node --disallow-code-generation-from-strings scripts/smoke.mjs
+
+  exact:
+    name: Exact answers
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build package
+        run: pnpm run build
+
+      # Python calculates the same amounts with fractions
+      - name: Compare results with the exact answers
+        run: pnpm run test:exact
