@@ -105,7 +105,7 @@ export interface EntryAuthor {
  * Options for voiding an entry.
  */
 export interface VoidOptions extends EntryAuthor {
-  /** Date of the reversing entry (defaults to now) */
+  /** Date of the reversing entry. Defaults to now, or to the date of the entry if that is later */
   date?: Date;
 }
 

@@ -1,6 +1,8 @@
 import { Money } from "../money/Money";
 import { Currency } from "../currency/Currency";
+import { assertSameCurrency } from "../money/guards";
 import { CurrencyMismatchError } from "../errors/CurrencyMismatchError";
+import { registeredCode } from "./currency";
 import {
   Entry,
   TransactionMetadata,
@@ -18,11 +20,11 @@ import {
 } from "./verification";
 import { randomId } from "../platform/crypto";
 import {
-  frozenCopy,
   readonlyDate,
   reviveDate,
   reviveMetadata,
   reviveMoney,
+  storableCopy,
 } from "./restore";
 
 /**
@@ -53,19 +55,35 @@ function reviveEntries(entries: Entry[]): Entry[] {
   });
 }
 
+/** When the transaction took place, which can be before it was recorded. */
+function transactionDate({ metadata, createdAt }: Entry): Date {
+  return new Date(metadata.timestamp ?? createdAt);
+}
+
 export class Ledger {
   private entries: Entry[] = [];
   private currency: string;
   /** Settles when every `recordAsync` call made so far has finished. */
   private pending: Promise<unknown> = Promise.resolve();
 
+  /**
+   * @param currency - A currency code, or a registered currency.
+   * @throws {InvalidArgumentError} If a currency object is not registered.
+   * @throws {InvalidPrecisionError} If it is registered with other decimals.
+   */
   constructor(currency: string | Currency) {
-    this.currency = typeof currency === "string" ? currency : currency.code;
+    this.currency = registeredCode(currency);
   }
 
   /**
    * Records a transaction in the ledger.
    * Returns the created entry for reference.
+   *
+   * @throws {CurrencyMismatchError} If the amount is in another currency.
+   * @throws {InvalidPrecisionError} If the amount has other decimals than the
+   * currency of the ledger.
+   * @throws {InvalidArgumentError} If the metadata cannot be stored, such as a
+   * BigInt or an object that contains itself.
    */
   record(money: Money, metadata: TransactionMetadata): Entry {
     const content = this.entryContent(money, metadata);
@@ -113,10 +131,12 @@ export class Ledger {
     if (money.currency.code !== this.currency) {
       throw new CurrencyMismatchError(this.currency, money.currency.code);
     }
+    // The same code with other decimals could never be added to the balance
+    assertSameCurrency(Money.zero(this.currency), money);
     return {
       id: randomId(),
       money,
-      metadata: frozenCopy({
+      metadata: storableCopy({
         ...metadata,
         timestamp: metadata.timestamp ?? new Date(),
       }),
@@ -157,6 +177,10 @@ export class Ledger {
 
   /**
    * Filters entries by criteria.
+   *
+   * `from` and `to` are moments, both included. They are compared with the
+   * `timestamp` in the metadata, which is the time of recording when the caller
+   * gave none.
    */
   query(filter: {
     type?: TransactionType | TransactionType[];
@@ -172,8 +196,8 @@ export class Ledger {
         const types = Array.isArray(filter.type) ? filter.type : [filter.type];
         if (!types.includes(entry.metadata.type)) return false;
       }
-      if (filter.from && entry.createdAt < filter.from) return false;
-      if (filter.to && entry.createdAt > filter.to) return false;
+      if (filter.from && transactionDate(entry) < filter.from) return false;
+      if (filter.to && transactionDate(entry) > filter.to) return false;
       if (filter.reference && entry.metadata.reference !== filter.reference)
         return false;
       if (filter.minAmount && entry.money.lessThan(filter.minAmount))

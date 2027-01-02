@@ -49,14 +49,15 @@ import {
   journalEntryHashSync,
   LEDGER_HASH_VERSION,
 } from "./verification";
+import { registeredCode } from "./currency";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
 import { randomId } from "../platform/crypto";
 import {
-  frozenCopy,
   readonlyDate,
   reviveDate,
   reviveMetadata,
   reviveMoney,
+  storableCopy,
 } from "./restore";
 
 /** Copies the fields that the entry hash covers, and only those. */
@@ -210,7 +211,7 @@ export class DoubleEntryLedger {
     currency: string | Currency,
     options: DoubleEntryLedgerOptions = {},
   ) {
-    this.currency = typeof currency === "string" ? currency : currency.code;
+    this.currency = registeredCode(currency);
     this.controls = frozenControls(options.controls ?? {}, this.currency);
   }
 
@@ -218,33 +219,43 @@ export class DoubleEntryLedger {
    * Creates a new account in the chart of accounts.
    */
   createAccount(config: AccountConfig): Account {
+    return this.createAccounts([config])[0];
+  }
+
+  /** Checks an account and builds it, without adding it. */
+  private newAccount(config: AccountConfig): Account {
     if (this.accounts.has(config.id)) {
       throw new DuplicateAccountError(config.id);
     }
 
     // Validate currency matches ledger
-    const accountCurrency =
-      typeof config.currency === "string"
-        ? config.currency
-        : config.currency.code;
-
+    const accountCurrency = registeredCode(config.currency);
     if (accountCurrency !== this.currency) {
       throw new InvalidArgumentError(
         `Account currency (${accountCurrency}) must match ledger currency (${this.currency})`,
       );
     }
 
-    const account = new Account(config);
-    attachToLedger(account);
-    this.accounts.set(config.id, account);
-    return account;
+    return new Account(config);
   }
 
   /**
    * Creates multiple accounts at once (for setting up chart of accounts).
+   * If one of them is not valid, none is created.
    */
   createAccounts(configs: AccountConfig[]): Account[] {
-    return configs.map((config) => this.createAccount(config));
+    const ids = new Set<string>();
+    const accounts = configs.map((config) => {
+      const account = this.newAccount(config);
+      if (ids.has(account.id)) throw new DuplicateAccountError(account.id);
+      ids.add(account.id);
+      return account;
+    });
+    for (const account of accounts) {
+      attachToLedger(account);
+      this.accounts.set(account.id, account);
+    }
+    return accounts;
   }
 
   /**
@@ -290,8 +301,8 @@ export class DoubleEntryLedger {
    * @throws UnbalancedEntryError if debits don't equal credits
    * @throws AccountNotFoundError if any account ID is invalid
    * @throws InvalidArgumentError if there are no lines, an amount is negative,
-   * a line is neither a debit nor a credit, an account is inactive, or the date
-   * is not a valid Date
+   * a line is neither a debit nor a credit, an account is inactive, the date is
+   * not a valid Date, or the metadata cannot be stored
    * @throws ClosedPeriodError if the date is in a closed period
    * @throws PostingControlError if the posting controls are not met
    */
@@ -337,7 +348,11 @@ export class DoubleEntryLedger {
     lines: ReadonlyArray<Readonly<JournalLine>>,
     input: JournalMetadata,
     purpose: EntryPurpose = {},
-  ): { metadata: JournalEntry["metadata"]; totalDebits: Money; totalCredits: Money } {
+  ): {
+    metadata: JournalEntry["metadata"];
+    totalDebits: Money;
+    totalCredits: Money;
+  } {
     const closesOrReopens =
       purpose.closesThrough !== undefined || purpose.reopens;
     // A closing without a transfer has no lines
@@ -373,7 +388,10 @@ export class DoubleEntryLedger {
       throw new UnbalancedEntryError(totalDebits, totalCredits);
     }
 
-    const metadata = frozenCopy({ ...input, date: input.date ?? new Date() });
+    const metadata = storableCopy({
+      ...input,
+      date: input.date ?? new Date(),
+    });
     // A string would compare as false with every date, and pass any check
     assertDate(metadata.date, "Entry date");
     if (!closesOrReopens) this.assertOpen(metadata.date);
@@ -445,7 +463,8 @@ export class DoubleEntryLedger {
    *
    * @param entryId - ID of the entry to void
    * @param reason - Reason for voiding
-   * @param options - Date and author of the reversing entry
+   * @param options - Date and author of the reversing entry. The date defaults
+   * to now, or to the date of the entry if that is later.
    * @throws ClosedPeriodError if the reversal is dated in a closed period. An
    * entry from a closed period can be voided, but the reversal belongs to a
    * period that is still open.
@@ -466,16 +485,18 @@ export class DoubleEntryLedger {
         "A period closing cannot be voided. Use reopenPeriod() or closePeriod()",
       );
     }
-    const { date } = options;
-    if (date !== undefined) {
-      assertDate(date, "Date of the reversal");
-      if (original && date < entryDate(original)) {
+    let { date } = options;
+    if (date !== undefined) assertDate(date, "Date of the reversal");
+    if (original && (date ?? new Date()) < entryDate(original)) {
+      if (date !== undefined) {
         throw new InvalidArgumentError(
           "A reversal cannot be dated before the entry it reverses",
         );
       }
+      // Reversed today, an entry for next month would show up as negative until then
+      date = entryDate(original);
     }
-    return this.reverse(entryId, reason, options);
+    return this.reverse(entryId, reason, { ...options, date });
   }
 
   private reverse(
