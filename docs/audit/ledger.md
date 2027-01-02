@@ -62,7 +62,9 @@ Creates a new Ledger for a specific currency.
 
 **Parameters:**
 
-- `currency` - Currency code (e.g., `"USD"`) or Currency object
+- `currency` - Currency code (e.g., `"USD"`) or Currency object. An object has to be registered with the same decimals, because a snapshot only stores the code. See `registerCurrency()` and `defineToken()`
+
+**Throws:** `InvalidArgumentError` if a currency object is not registered, `InvalidPrecisionError` if it is registered with other decimals
 
 **Examples:**
 
@@ -123,11 +125,15 @@ record(money: Money, metadata: TransactionMetadata): Entry
 **Parameters:**
 
 - `money` - The amount (positive for credit, negative for debit)
-- `metadata` - Transaction metadata
+- `metadata` - Transaction metadata. It is copied the way JSON stores it: an object with a `toJSON` method becomes what that returns, and other objects become plain objects
 
 **Returns:** The created `Entry` with hash and ID
 
-**Throws:** `CurrencyMismatchError` if money currency doesn't match ledger
+**Throws:**
+
+- `CurrencyMismatchError` if money currency doesn't match ledger
+- `InvalidPrecisionError` if the amount has other decimals than the ledger, such as USDC with 18 instead of 6
+- `InvalidArgumentError` if the metadata cannot be stored: a BigInt, a Map or Set, an object without fields to copy, or an object that contains itself
 
 **Examples:**
 
@@ -425,8 +431,8 @@ query(filter: {
 **Parameters:**
 
 - `filter.type` - Transaction type(s) to include
-- `filter.from` - Start date (inclusive)
-- `filter.to` - End date (inclusive)
+- `filter.from` - First moment (inclusive), compared with `metadata.timestamp`
+- `filter.to` - Last moment (inclusive). `new Date("2024-01-31")` is the start of that day
 - `filter.reference` - Exact reference match
 - `filter.minAmount` - Minimum amount (inclusive)
 - `filter.maxAmount` - Maximum amount (inclusive)

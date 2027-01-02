@@ -132,7 +132,7 @@ closePeriod(options: {
 - **Month end:** leave out `retainedEarningsAccount`. The period is locked and no balance changes.
 - **Year end:** set it to an equity account. Every revenue and expense account is reset to zero, and the net income moves to that account. Owner's draws and dividends stay where they are, because Monetra cannot tell them from treasury stock.
 
-The closing is an entry in the journal, so the hash chain covers it. An entry that was voided in a closed period keeps its place there: `void()` dates the reversal today, or on the `date` you pass.
+The closing is an entry in the journal, so the hash chain covers it. An entry that was voided in a closed period keeps its place there: `void()` dates the reversal today, or on the `date` you pass. If the entry itself has a later date, the reversal gets that date.
 
 `reopenPeriod(reason, { createdBy, approvedBy })` reverses the latest closing. Both entries stay in the journal. `getClosedThrough()` returns the end of the closed periods.
 

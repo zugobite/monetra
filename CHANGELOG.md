@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Money.fromFloat` changed amounts of 16 digits or more: `12345678901234.56` became `12345678901234.60`. For currencies with 18 decimals, this also keeps the residue of a calculation: `0.1 + 0.2` ETH is `0.30000000000000004`.
 - `Rate.percent("7,25")` was read as 7%. Text with digits left over after the number now throws `InvalidArgumentError`. A suffix without digits, such as `%`, is still allowed.
 - `Rate.multiply`, `divide` and `periodic` are exact, and round the 18th decimal instead of cutting it off. An invalid factor throws `InvalidArgumentError` instead of a `RangeError`.
+- `Ledger.record` and `recordAsync` accepted an amount with the code of the ledger but other decimals, such as USDC with 18. After that, `getBalance` and `snapshot` always threw. The amount is refused now.
+- `Ledger.query({ from, to })` used the time of recording. It uses `metadata.timestamp` now, so imported and backdated transactions are found in the period they belong to. Check reports that relied on the old result.
+- `DoubleEntryLedger.void` dated the reversal of a future entry today, so reports in between showed negative amounts. Without a `date`, the reversal is never earlier than the entry.
+- Ledger metadata that cannot be stored is refused when it is recorded: a BigInt, an object that contains itself, and objects without fields, such as a promise. A class instance is copied, so changing it later no longer makes `verify()` fail. Stored snapshots still load.
+- `Ledger`, `DoubleEntryLedger` and `Account` refuse a currency object that is not registered, or is registered with other decimals. Before, a later call failed, or used the registered decimals.
+- `createAccounts` adds no accounts when one of them is not valid.
 
 ## [3.1.0] - 2026-12-28
 

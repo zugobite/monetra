@@ -30,14 +30,82 @@ export function readonlyDate(date: Date): Date {
 }
 
 /**
- * Copies plain objects, arrays and dates, and freezes the copies. An entry must
- * not change when the caller later edits the object it was created from, or its
- * hash stops matching.
+ * Copies the metadata of a new entry the way JSON would store it, and freezes
+ * the copy. An entry must not change when the caller later edits the object it
+ * was created from, or its hash stops matching. It also has to survive a
+ * snapshot, because an entry cannot be removed.
+ *
+ * Dates and Money stay what they are. Other objects become what their `toJSON`
+ * returns, or a plain object with their fields.
+ *
+ * @throws {InvalidArgumentError} If a value cannot be stored: a BigInt, a Map, a
+ * Set, an object without readable fields, or an object that contains itself.
+ */
+export function storableCopy<T>(value: T): T {
+  return copyField(value, "", new Set()) as T;
+}
+
+function copyField(
+  value: unknown,
+  field: string,
+  parents: Set<object>,
+): unknown {
+  const refuse = (problem: string): never => {
+    throw new InvalidArgumentError(
+      `Ledger metadata field "${field}" cannot be stored: ${problem}`,
+    );
+  };
+  if (typeof value === "bigint") refuse("use a string instead of a BigInt");
+  if (value === null || typeof value !== "object") return value;
+  if (value instanceof Date) return readonlyDate(value);
+  if (value instanceof Money) return value;
+  if (value instanceof Map || value instanceof Set) {
+    refuse("use an object or array instead of a Map or Set");
+  }
+  if (parents.has(value)) refuse("the object contains itself");
+
+  const copyInside = (item: unknown, key?: string) =>
+    copyField(item, [field, key].filter(Boolean).join("."), parents);
+  parents.add(value);
+  let copy: unknown;
+  const { toJSON } = value as { toJSON?: unknown };
+  if (typeof toJSON === "function") {
+    copy = copyInside(toJSON.call(value));
+  } else if (Array.isArray(value)) {
+    copy = Object.freeze(
+      value.map((item, index) => copyInside(item, String(index))),
+    );
+  } else {
+    const entries = Object.entries(value);
+    const prototype = Object.getPrototypeOf(value);
+    if (
+      entries.length === 0 &&
+      prototype !== null &&
+      prototype !== Object.prototype
+    ) {
+      refuse(
+        `a ${prototype.constructor?.name ?? "class"} has no fields to copy`,
+      );
+    }
+    copy = Object.freeze(
+      Object.fromEntries(
+        entries.map(([key, item]) => [key, copyInside(item, key)]),
+      ),
+    );
+  }
+  // The same object may be used twice, as long as it is not inside itself
+  parents.delete(value);
+  return copy;
+}
+
+/**
+ * Copies and freezes the metadata of a stored entry. Less strict than
+ * {@link storableCopy}, so that snapshots of earlier versions still load.
  *
  * @throws {InvalidArgumentError} If a value is a Map or Set. Neither survives
  * JSON, so the hash could not cover what is inside.
  */
-export function frozenCopy<T>(value: T): T {
+function frozenCopy<T>(value: T): T {
   if (value instanceof Date) {
     return readonlyDate(value) as T;
   }

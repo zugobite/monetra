@@ -1,6 +1,7 @@
 import { Money } from "../money/Money";
 import { Currency } from "../currency/Currency";
 import { InvalidArgumentError } from "../errors/InvalidArgumentError";
+import { registeredCode } from "./currency";
 
 /**
  * Standard account types.
@@ -121,10 +122,7 @@ export class Account {
     this.id = config.id;
     this.name = config.name;
     this.type = config.type;
-    this.currency =
-      typeof config.currency === "string"
-        ? config.currency
-        : config.currency.code;
+    this.currency = registeredCode(config.currency);
     this.description = config.description;
     this.parentId = config.parentId;
     this.accountNumber = config.accountNumber;

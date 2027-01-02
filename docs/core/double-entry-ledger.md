@@ -49,7 +49,7 @@ const ledger = new DoubleEntryLedger("USD");
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `currency` | `string` | ISO 4217 currency code for this ledger |
+| `currency` | `Currency \| string` | Currency of this ledger. An object has to be registered with the same decimals, because a snapshot only stores the code |
 
 ---
 
@@ -103,7 +103,7 @@ ledger.createAccount({
 
 ### createAccounts() {#createaccounts}
 
-Creates multiple accounts at once.
+Creates multiple accounts at once. If one of them is not valid, none is created.
 
 ```typescript
 createAccounts(configs: AccountConfig[]): Account[]
@@ -310,7 +310,7 @@ Use it to check a form, or before saving an entry to your own database. An entry
 Voids a journal entry by creating a reversing entry.
 
 ```typescript
-void(entryId: string, reason: string): JournalEntry
+void(entryId: string, reason: string, options?: VoidOptions): JournalEntry
 ```
 
 #### Parameters
@@ -319,6 +319,9 @@ void(entryId: string, reason: string): JournalEntry
 |-----------|------|-------------|
 | `entryId` | `string` | ID of entry to void |
 | `reason` | `string` | Reason for voiding |
+| `options.date` | `Date` | Date of the reversing entry (default: now, or the date of the original entry if that is later) |
+| `options.createdBy` | `string` | Who created the reversing entry |
+| `options.approvedBy` | `string` | Who approved it |
 
 #### Returns
 
@@ -328,6 +331,8 @@ void(entryId: string, reason: string): JournalEntry
 
 - `InvalidArgumentError` - If entry not found
 - `InvalidArgumentError` - If entry already voided
+- `InvalidArgumentError` - If `options.date` is before the original entry
+- `ClosedPeriodError` - If the reversing entry would be dated in a closed period
 
 #### Example
 
