@@ -27,6 +27,15 @@ jobs:
           cache: "pnpm"
           registry-url: "https://registry.npmjs.org"
 
+      # The tag decides who gets it: v1.2.3 is for everyone, and v1.2.3-rc.1 is
+      # a trial version. Anything that does not add up stops here.
+      - name: Check the release
+        id: release
+        run: node scripts/release.mjs
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_IS_PRERELEASE: ${{ github.event.release.prerelease }}
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -39,7 +48,18 @@ jobs:
       - name: Test the built package
         run: pnpm run test:package
 
+      - name: Compare results with the exact answers
+        run: pnpm run test:exact
+
+      # package.json has the version without -rc.1
+      - name: Set the version
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+
       # npm trusts this workflow by its file name (trusted publishing), so there
       # is no token. Renaming the file means updating the setting on npmjs.com.
       - name: Publish to npm
-        run: pnpm publish --provenance --access public --no-git-checks
+        run: pnpm publish --tag "$CHANNEL" --provenance --access public --no-git-checks
+        env:
+          CHANNEL: ${{ steps.release.outputs.channel }}

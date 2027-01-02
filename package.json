@@ -34,6 +34,8 @@
     "build": "tsup && tsc --emitDeclarationOnly --outDir dist",
     "test": "vitest --run",
     "test:property": "vitest --run tests/money/PropertyBased.test.ts",
+    "test:published": "vitest --run tests/published",
+    "test:exact": "node scripts/exact/cases.mjs | python3 -B scripts/exact/check.py",
     "test:security": "vitest --run tests/security tests/docs tests/ledger/Compliance.test.ts",
     "test:mutation": "stryker run",
     "test:watch": "vitest",
@@ -41,6 +43,7 @@
     "test:package": "node --disallow-code-generation-from-strings scripts/smoke.mjs",
     "bench": "vitest bench",
     "bench:report": "node scripts/benchmark.mjs",
+    "compare:update": "UPDATE_APPROVED=1 vitest --run tests/published",
     "lint": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.ts\"",
     "prepublishOnly": "pnpm run build"
@@ -82,10 +85,11 @@
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "fast-check": "^5.0.1",
+    "monetra-published": "npm:monetra@3.1.0",
     "prettier": "^3.0.0",
     "tsup": "^9.0.0",
-    "vitest": "~5.1.2",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "~5.1.2"
   },
   "engines": {
     "node": ">=18"

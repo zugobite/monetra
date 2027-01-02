@@ -42,6 +42,7 @@ AI tools are welcome. Say so in the pull request, and read the [AI Policy](AI_PO
 - All new features must include comprehensive unit tests.
 - **Work will not be merged if it does not pass all coverage and mutation tests.**
 - Run `pnpm test` to verify your changes.
+- Run `pnpm run test:exact` if you change a calculation.
 - Run `pnpm test:coverage` to check code coverage.
 - Run `pnpm test:mutation` to run mutation testing.
 - Ensure 100% test coverage for new logic.
@@ -55,6 +56,32 @@ AI tools are welcome. Say so in the pull request, and read the [AI Policy](AI_PO
 
 - Keep commits atomic and well-described.
 - We follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g., `feat: add allocation`, `fix: rounding error`).
+
+## Changing What the Package Does
+
+The tests in `tests/published` make thousands of calls on the version that people have installed, `monetra-published`, and on your version. When a result is not the same, they fail and show both results.
+
+- **You did not mean to change it.** Fix your change.
+- **You did.** Run `pnpm run compare:update`. It adds the difference to `tests/published/approved.json`. Replace the placeholder with the reason, and add the change to `CHANGELOG.md`. The tests fail until every difference has a reason.
+
+Add a case for each function you add. The tests fail for a function that no case calls, once it is published.
+
+`pnpm run test:exact` compares random calculations with exact answers from a separate Python program. Run `pnpm run build` first. You need Python 3.10 or newer, and nothing else. When you add a calculation, add it in `scripts/exact` as well. Work out the answer from the definition, not from the TypeScript code.
+
+## Releasing
+
+For maintainers. A GitHub release starts `publish.yml`, and its tag decides who gets the version.
+
+1. Merge a pull request with the new version in `package.json` and a dated section in `CHANGELOG.md`.
+2. Publish a **trial version**: a GitHub release with a tag such as `v4.0.0-rc.1`, set as a pre-release. npm gives it only to people who run `npm install monetra@next`.
+3. Use the trial version in a real application for about a week. If you find a mistake, fix it, publish the next trial version, such as `-rc.2`, and start again.
+4. Publish the **release** from the same commit as the last trial version, with a tag such as `v4.0.0`. Everyone who installs the package gets it.
+5. Run `npm dist-tag rm monetra next`, so that `@next` does not stay behind on the trial version.
+6. Compare with the new version from now on: run `pnpm add -DE monetra-published@npm:monetra@4.0.0`, set `baseline` in `tests/published/approved.json` to `4.0.0`, and empty its two lists.
+
+`publish.yml` stops when the tag, the pre-release setting, `package.json`, the changelog and the version on npm do not agree.
+
+If a release turns out to be broken, run `npm dist-tag add monetra@<last good version> latest` and `npm deprecate monetra@<broken version> "<reason>"`. Do not unpublish it, because that breaks projects that use it.
 
 ## Development Workflow
 

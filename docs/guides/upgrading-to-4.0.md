@@ -94,13 +94,13 @@ Marathi and Malayalam change like Tamil. The exact text depends on your Node.js 
 | Call | Input | Do this instead |
 | --- | --- | --- |
 | `parseLocaleString`, `parseLocaleToMinor` | `"5k"`, `"$1.5M"`, `"1.5 million"`, `"50%"`, `"Total: 5.00"` | Ask the user to correct the amount |
-| | `",50"` for en-US, `".50"` for de-DE | Use the locale the amount was written in |
+| | `",50"` for en-US, `".50"` for de-DE and fr-FR | Use the locale the amount was written in |
 | | `"5.-"`, `"100/-"`, `"100 (incl. VAT)"` | Pass only the amount |
 | | `""`, `"abc"` | Check for empty text first |
 | `registerCurrency`, and calls with a currency object | Decimals that are not a whole number of zero or more, such as `"2"` | Use a number |
 | `Converter.convert`, `MoneyBag.get` | A currency with the same code but other decimals | Use one definition per currency |
 | `split` | `"3"`, or anything else but a whole number of 1 or more | Pass a number |
-| `Rate.percent` | Text with digits left over, such as `"7,25"` (was 7%) | Write `"7.25"` |
+| `Rate.percent`, `Rate.decimal` | Text with digits left over, such as `"7,25"` (was 7%) | Write `"7.25"` |
 | `Ledger.record`, `recordAsync` | An amount with the code of the ledger but other decimals | Use one definition per currency |
 | `new Ledger`, `new DoubleEntryLedger`, `new Account` | A currency object that is not registered, or is registered with other decimals | Call `registerCurrency` or `defineToken` first |
 | `record`, `post` | Metadata with a BigInt, an object that contains itself, or an object without fields, such as a promise, `Error` or regular expression | Store text or a plain object |
